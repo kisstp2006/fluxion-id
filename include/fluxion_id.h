@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: CC0-1.0
+#ifndef FLUXION_ID_H
+#define FLUXION_ID_H
+#include <stdint.h>
+#include <stddef.h>
+#if defined(_WIN32) && defined(FXI_SHARED)
+#ifdef FXI_BUILD
+#define FXI_API __declspec(dllexport)
+#else
+#define FXI_API __declspec(dllimport)
+#endif
+#else
+#define FXI_API
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define FXI_ABI_VERSION 1u
+#define FXI_UUID_TEXT 36u
+#define FXI_TYPEID_TEXT 90u
+#define FXI_END UINT32_MAX
+#define FXI_MAX_TIMESTAMP UINT64_C(0xFFFFFFFFFFFF)
+typedef enum fxi_status {
+    FXI_OK = 0,
+    FXI_INVALID_ARGUMENT = 1,
+    FXI_INVALID_CHARACTER = 2,
+    FXI_INVALID_LENGTH = 3,
+    FXI_NO_SPACE = 4,
+    FXI_PREFIX_TOO_LONG = 5,
+    FXI_INVALID_PREFIX = 6,
+    FXI_INVALID_SUFFIX = 7,
+    FXI_SUFFIX_OVERFLOW = 8,
+    FXI_WRONG_PREFIX = 9,
+    FXI_ENTROPY = 10,
+    FXI_EXHAUSTED = 11,
+    FXI_NOT_FOUND = 12
+} fxi_status;
+typedef struct fxi_uuid {
+    uint8_t bytes[16];
+} fxi_uuid;
+typedef struct fxi_typeid {
+    uint8_t prefix_bytes[63], prefix_len;
+    fxi_uuid uuid;
+} fxi_typeid;
+typedef struct fxi_clock {
+    int64_t last_ms;
+    uint32_t counter, reserved;
+} fxi_clock;
+/* Fill every requested byte. Nonzero reports failure; output/state remain unchanged. */
+typedef int (*fxi_random_fn)(void *context, uint8_t *out, size_t length);
+typedef struct fxi_slot {
+    uint32_t generation, next_free, occupied;
+} fxi_slot;
+/* Caller owns storage and values. Offsets describe three distinct u32 metadata fields.
+   Storage may move between calls; reconstruct/update this view after growing it.
+   Value construction/destruction belongs to the caller; the C core only manages handles. */
+typedef struct fxi_table {
+    void *slots;
+    size_t capacity, count, stride, generation_offset, next_offset, occupied_offset, live;
+    uint32_t first_free;
+} fxi_table;
+FXI_API uint32_t fxi_abi_version(void);
+FXI_API size_t fxi_typeid_size(void);
+FXI_API int fxi_uuid_parse(fxi_uuid *out, const uint8_t *text, size_t length);
+/* style: 0 dashed, 1 compact, 2 urn. No trailing NUL is written. */
+FXI_API int fxi_uuid_format(uint8_t *out, size_t capacity, const fxi_uuid *id, uint32_t upper,
+                            uint32_t style, size_t *written);
+FXI_API int fxi_uuid_random(fxi_uuid *out, fxi_random_fn random, void *context);
+FXI_API int fxi_uuid_sortable(fxi_uuid *out, fxi_random_fn random, void *context, int64_t unix_ms);
+FXI_API int fxi_uuid_counted(fxi_uuid *out, const uint8_t tail[8], int64_t unix_ms,
+                             uint32_t counter);
+FXI_API void fxi_clock_init(fxi_clock *clock);
+FXI_API int fxi_clock_next(fxi_clock *clock, fxi_uuid *out, fxi_random_fn random, void *context,
+                           int64_t unix_ms);
+FXI_API int fxi_uuid_from_name(fxi_uuid *out, const fxi_uuid *namespace_id, const uint8_t *name,
+                               size_t length);
+FXI_API uint32_t fxi_uuid_version(const fxi_uuid *id);
+/* ncs=0, RFC=1, Microsoft=2, reserved=3. Timestamp returns NOT_FOUND for non-v7. */
+FXI_API uint32_t fxi_uuid_variant(const fxi_uuid *id);
+FXI_API int fxi_uuid_timestamp(const fxi_uuid *id, int64_t *milliseconds);
+FXI_API int fxi_uuid_compare(const fxi_uuid *a, const fxi_uuid *b);
+FXI_API uint64_t fxi_uuid_hash(const fxi_uuid *id);
+FXI_API int fxi_base32_encode(uint8_t *out, size_t capacity, const fxi_uuid *id);
+FXI_API int fxi_base32_decode(fxi_uuid *out, const uint8_t *text, size_t length);
+FXI_API int fxi_prefix_check(const uint8_t *prefix, size_t length);
+FXI_API int fxi_typeid_init(fxi_typeid *out, const uint8_t *prefix, size_t length,
+                            const fxi_uuid *uuid);
+FXI_API int fxi_typeid_parse(fxi_typeid *out, const uint8_t *text, size_t length);
+FXI_API int fxi_typeid_parse_kind(fxi_typeid *out, const uint8_t *text, size_t length,
+                                  const uint8_t *prefix, size_t prefix_length);
+FXI_API int fxi_typeid_format(uint8_t *out, size_t capacity, const fxi_typeid *id, size_t *written);
+FXI_API int fxi_typeid_has_prefix(const fxi_typeid *id, const uint8_t *prefix, size_t length);
+FXI_API int fxi_typeid_compare(const fxi_typeid *a, const fxi_typeid *b);
+FXI_API uint64_t fxi_typeid_hash(const fxi_typeid *id);
+FXI_API uint64_t fxi_handle_make(uint32_t index, uint32_t generation);
+FXI_API uint32_t fxi_handle_index(uint64_t handle);
+FXI_API uint32_t fxi_handle_generation(uint64_t handle);
+FXI_API int fxi_handle_format(uint8_t *out, size_t capacity, uint64_t handle, size_t *written);
+FXI_API void fxi_table_init(fxi_table *table, fxi_slot *slots, size_t capacity);
+/* NO_SPACE asks the caller to grow storage. No mutation on error. */
+FXI_API int fxi_table_add(fxi_table *table, uint64_t *handle);
+FXI_API int fxi_table_contains(const fxi_table *table, uint64_t handle);
+FXI_API int fxi_table_remove(fxi_table *table, uint64_t handle);
+FXI_API int fxi_table_clear(fxi_table *table);
+FXI_API int fxi_table_next(const fxi_table *table, size_t *cursor, uint64_t *handle);
+#ifdef __cplusplus
+}
+#endif
+#endif

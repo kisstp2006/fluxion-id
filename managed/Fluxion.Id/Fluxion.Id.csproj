@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>Fluxion.Id</PackageId>
+    <Version>0.1.0</Version>
+    <Description>C# API for the Fluxion Id C implementation, built with Zig.</Description>
+    <FluxionIdRuntimeDir Condition="'$(FluxionIdRuntimeDir)' == ''">$(MSBuildThisFileDirectory)../../zig-out/runtimes</FluxionIdRuntimeDir>
+    <FluxionIdBrowserObject Condition="'$(FluxionIdBrowserObject)' == ''">$(MSBuildThisFileDirectory)../../zig-out/browser-wasm/fluxion_id.o</FluxionIdBrowserObject>
+    <FluxionIdNativeDir Condition="'$(FluxionIdNativeDir)' == '' and '$(RuntimeIdentifier)' != '' and Exists('$(FluxionIdRuntimeDir)/$(RuntimeIdentifier)/native')">$(FluxionIdRuntimeDir)/$(RuntimeIdentifier)/native</FluxionIdNativeDir>
+    <FluxionIdNativeDir Condition="'$(FluxionIdNativeDir)' == '' and '$(OS)' == 'Windows_NT'">$(MSBuildThisFileDirectory)../../zig-out/bin</FluxionIdNativeDir>
+    <FluxionIdNativeDir Condition="'$(FluxionIdNativeDir)' == ''">$(MSBuildThisFileDirectory)../../zig-out/lib</FluxionIdNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(TargetPlatformIdentifier)' != 'android'" Include="$(FluxionIdNativeDir)/*fluxion_id.so;$(FluxionIdNativeDir)/*fluxion_id.dylib;$(FluxionIdNativeDir)/*fluxion_id.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="buildTransitive/Fluxion.Id.targets" Pack="true" PackagePath="buildTransitive/Fluxion.Id.targets" />
+    <None Include="$(FluxionIdRuntimeDir)/**/*" Pack="true" PackagePath="runtimes/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(FluxionIdBrowserObject)" Pack="true" PackagePath="runtimes/browser-wasm/native/fluxion_id.o" Condition="Exists('$(FluxionIdBrowserObject)')" />
+  </ItemGroup>
+</Project>
