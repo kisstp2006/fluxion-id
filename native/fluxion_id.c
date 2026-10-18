@@ -358,8 +358,10 @@ int fxi_base32_encode(uint8_t *out, size_t cap, const fxi_uuid *id) {
     return 0;
 }
 static int digit32(uint8_t c) {
-    const char *found = memchr(alphabet, c, 32);
-    return found ? (int)(found - alphabet) : -1;
+    for (int i = 0; i < 32; i++)
+        if ((uint8_t)alphabet[i] == c)
+            return i;
+    return -1;
 }
 int fxi_base32_decode(fxi_uuid *out, const uint8_t *text, size_t n) {
     if (!out || !valid(text, n))
