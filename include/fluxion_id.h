@@ -103,6 +103,25 @@ FXI_API int fxi_table_contains(const fxi_table *table, uint64_t handle);
 FXI_API int fxi_table_remove(fxi_table *table, uint64_t handle);
 FXI_API int fxi_table_clear(fxi_table *table);
 FXI_API int fxi_table_next(const fxi_table *table, size_t *cursor, uint64_t *handle);
+#if defined(__GNUC__) || defined(__clang__)
+#define FXI_COPY4(to, from) __builtin_memcpy((to), (from), 4)
+#else
+#include <string.h>
+#define FXI_COPY4(to, from) memcpy((to), (from), 4)
+#endif
+/* fxi_table_contains for a table known to be well formed - what a binding that
+   keeps its own table so asks on every lookup, inline, without checking the
+   table again each time. fxi_table_contains is this after that check. */
+static inline int fxi_table_contains_unchecked(const fxi_table *table, uint64_t handle) {
+    uint32_t index = (uint32_t)handle, generation = (uint32_t)(handle >> 32), held, occupied;
+    const uint8_t *slot;
+    if (!generation || index >= table->count)
+        return 0;
+    slot = (const uint8_t *)table->slots + (size_t)index * table->stride;
+    FXI_COPY4(&held, slot + table->generation_offset);
+    FXI_COPY4(&occupied, slot + table->occupied_offset);
+    return held == generation && occupied != 0;
+}
 #ifdef __cplusplus
 }
 #endif

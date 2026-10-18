@@ -590,9 +590,7 @@ int fxi_table_add(fxi_table *t, uint64_t *handle) {
 int fxi_table_contains(const fxi_table *t, uint64_t handle) {
     if (!table_valid(t))
         return 0;
-    uint32_t index = fxi_handle_index(handle), gen = fxi_handle_generation(handle);
-    return gen && index < t->count && meta(t, index, t->generation_offset) == gen &&
-           meta(t, index, t->occupied_offset) != 0;
+    return fxi_table_contains_unchecked(t, handle);
 }
 static uint32_t next_generation(uint32_t gen) { return gen == UINT32_MAX ? 1 : gen + 1; }
 int fxi_table_remove(fxi_table *t, uint64_t handle) {

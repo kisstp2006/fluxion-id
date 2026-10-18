@@ -340,8 +340,10 @@ pub const handle = struct {
                 return &self.slots.items[h.index].value.?;
             }
             pub fn contains(self: *const Self, h: H) bool {
+                // The table is well formed however it is used: the C's own
+                // lookup, inline, without checking it again each time.
                 const view = self.native();
-                return c.fxi_table_contains(&view, h.toInt()) != 0;
+                return c.fxi_table_contains_unchecked(&view, h.toInt()) != 0;
             }
             pub fn count(self: *const Self) usize {
                 return self.live;
