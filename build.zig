@@ -36,8 +36,8 @@ pub fn build(b: *std.Build) void {
     // The library as a browser build has it, built and never run: see
     // tests/wasm_check.zig.
     const wasm = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
-    const wasm_mod = b.createModule(library(b, wasm, .ReleaseSmall));
-    addLibrarySources(b, wasm_mod, wasm, .ReleaseSmall);
+    const wasm_mod = b.createModule(library(b, wasm, .small));
+    addLibrarySources(b, wasm_mod, wasm, .small);
     const wasm_check = b.addExecutable(.{ .name = "fluxion-id-wasm-check", .root_module = b.createModule(.{
         .root_source_file = b.path("tests/wasm_check.zig"),
         .target = wasm,
