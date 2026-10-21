@@ -2,9 +2,7 @@
 // Compatibility types and ownership glue for the C implementation.
 const std = @import("std");
 const literals = @import("literals.zig");
-const c = @cImport({
-    @cInclude("fluxion_id.h");
-});
+const c = @import("c");
 fn check(status: c_int) void {
     if (status != c.FXI_OK) @panic("fluxion-id native operation failed");
 }
@@ -118,7 +116,7 @@ pub const Uuid = extern struct {
     }
     pub fn variant(self: Uuid) Variant {
         const value = self.native();
-        return @enumFromInt(c.fxi_uuid_variant(&value));
+        return @fromBackingInt(@intCast(c.fxi_uuid_variant(&value)));
     }
     pub fn timestamp(self: Uuid) ?i64 {
         const value = self.native();

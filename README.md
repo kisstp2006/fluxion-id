@@ -1,6 +1,6 @@
 # Fluxion Id
 
-Three ways to name a thing, at three scales. For Zig 0.16.
+Three ways to name a thing, at three scales. For Zig 0.17.
 
 | Module | What it is |
 | --- | --- |
@@ -75,7 +75,7 @@ ids.Uuid.fromBytes(sixteen_bytes);              // whatever they meant already
 ```
 
 The generator is a parameter. For ids that leave the process, pass the one the
-operating system seeds, which in Zig 0.16 is reached through `Io`; for a build
+operating system seeds, which in Zig 0.17 is reached through `Io`; for a build
 that has to produce the same ids twice, pass a seeded `DefaultPrng` instead:
 
 ```zig
@@ -308,7 +308,7 @@ removed entry, a reused slot, and a handle held across both.
 
 ## Requirements
 
-Zig 0.16.0.
+Zig 0.17.0.
 
 ## License
 

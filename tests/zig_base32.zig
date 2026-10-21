@@ -49,7 +49,7 @@ test "the ends of the range" {
 test "the alphabet is exactly Crockford's, and only in lowercase" {
     try testing.expectEqual(@as(usize, 32), alphabet.len);
     for ("ilou") |c| {
-        try testing.expect(std.mem.indexOfScalar(u8, alphabet, c) == null);
+        try testing.expect(std.mem.findScalar(u8, alphabet, c) == null);
     }
 
     // Uppercase is not a second spelling of the same id.

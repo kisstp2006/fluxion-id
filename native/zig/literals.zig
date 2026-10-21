@@ -33,7 +33,7 @@ pub fn prefix(comptime text: []const u8) void {
 pub fn typeId(comptime text: []const u8) struct { prefix: [63]u8, len: u8, bytes: [16]u8 } {
     return comptime blk: {
         @setEvalBranchQuota(100000);
-        const cut = std.mem.lastIndexOfScalar(u8, text, '_');
+        const cut = std.mem.findScalarLast(u8, text, '_');
         const name = if (cut) |at| text[0..at] else "";
         const suffix = if (cut) |at| text[at + 1 ..] else text;
         if (cut == 0) @compileError("fluxion-id: empty TypeID prefix before underscore");
@@ -41,7 +41,7 @@ pub fn typeId(comptime text: []const u8) struct { prefix: [63]u8, len: u8, bytes
         if (suffix.len != 26) @compileError("fluxion-id: TypeID literal needs a 26-digit suffix");
         var digits: [26]u8 = undefined;
         for (suffix, 0..) |byte, i| {
-            const n = std.mem.indexOfScalar(u8, "0123456789abcdefghjkmnpqrstvwxyz", byte) orelse @compileError("fluxion-id: invalid TypeID literal");
+            const n = std.mem.findScalar(u8, "0123456789abcdefghjkmnpqrstvwxyz", byte) orelse @compileError("fluxion-id: invalid TypeID literal");
             digits[i] = "0123456789abcdefghijklmnopqrstuv"[n];
         }
         const value = std.fmt.parseInt(u128, &digits, 32) catch @compileError("fluxion-id: TypeID literal overflows 128 bits");

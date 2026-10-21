@@ -48,12 +48,12 @@ test "prefixes may contain underscores, and the split is at the last one" {
     try testing.expectEqualStrings(sample_uuid, &id.uuid.toString());
     try expectPrints("db_user_01h455vb4pex5vsknk084sn02q", id);
 
-    const long = "a" ** max_prefix_len;
+    const long = &@as([max_prefix_len:0]u8, @splat('a'));
     try expectPrints(long ++ "_00000000000000000000000000", try init(long, .nil));
 }
 
 test "bad prefixes" {
-    try testing.expectError(error.PrefixTooLong, init("a" ** (max_prefix_len + 1), .nil));
+    try testing.expectError(error.PrefixTooLong, init(&@as([max_prefix_len + 1:0]u8, @splat('a')), .nil));
     try testing.expectError(error.InvalidPrefix, init("_user", .nil));
     try testing.expectError(error.InvalidPrefix, init("user_", .nil));
     try testing.expectError(error.InvalidPrefix, init("User", .nil));
@@ -66,7 +66,7 @@ test "bad prefixes" {
     try testing.expectError(error.InvalidPrefix, parse("User_01h455vb4pex5vsknk084sn02q"));
     try testing.expectError(
         error.PrefixTooLong,
-        parse("a" ** (max_prefix_len + 1) ++ "_01h455vb4pex5vsknk084sn02q"),
+        parse(&@as([max_prefix_len + 1:0]u8, @splat('a')) ++ "_01h455vb4pex5vsknk084sn02q"),
     );
 }
 

@@ -50,7 +50,7 @@ test "constant literals agree with C parsing" {
         "00000000000000000000000000",
         "7zzzzzzzzzzzzzzzzzzzzzzzzz",
         "a__b_01h455vb4pex5vsknk084sn02q",
-        "a" ** 63 ++ "_7zzzzzzzzzzzzzzzzzzzzzzzzz",
+        &@as([63:0]u8, @splat('a')) ++ "_7zzzzzzzzzzzzzzzzzzzzzzzzz",
     }) |literal| {
         const constant = id.TypeId.parseComptime(literal);
         const runtime = try id.TypeId.parse(literal);

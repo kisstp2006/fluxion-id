@@ -61,7 +61,7 @@ test "malformed text" {
     try testing.expectError(error.InvalidCharacter, parse("f81d4fae 7dec 11d0 a765 00a0c91e6bf6"));
     try testing.expectError(error.InvalidCharacter, parse(urn_prefix ++ sample_text ++ "!"));
     // A great many digits, caught before anything is written past the end.
-    try testing.expectError(error.InvalidLength, parse("f" ** 64));
+    try testing.expectError(error.InvalidLength, parse(&@as([64:0]u8, @splat('f'))));
 }
 
 test "nil and max" {
