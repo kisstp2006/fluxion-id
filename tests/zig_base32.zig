@@ -91,3 +91,39 @@ test "every digit decodes to its position" {
     try testing.expect(isValid("00000000000000000000000000"));
     try testing.expect(!isValid("i0000000000000000000000000"));
 }
+
+test "encoding and decoding agree with the bit-by-bit definition" {
+    // The digits are the 128 bits behind two zero bits, five a digit from the
+    // top: as an integer, the uuid in base 32. Valid digits, swapped ones and
+    // stray bytes, every position.
+    var prng: std.Random.DefaultPrng = .init(0xB32_B175);
+    const rng = prng.random();
+    for (0..20000) |round| {
+        var bytes: [16]u8 = undefined;
+        rng.bytes(&bytes);
+        var expected: [26]u8 = undefined;
+        var value = std.mem.readInt(u128, &bytes, .big);
+        var at: usize = 26;
+        while (at > 0) : (value >>= 5) {
+            at -= 1;
+            expected[at] = alphabet[@as(u5, @truncate(value))];
+        }
+        try testing.expectEqualSlices(u8, &expected, &encode(bytes));
+
+        var text = expected;
+        for (0..round % 3) |_| text[rng.uintLessThan(usize, 26)] = if (rng.boolean()) rng.int(u8) else alphabet[rng.uintLessThan(usize, 32)];
+        var reference: u130 = 0;
+        const outcome: error{ InvalidCharacter, Overflow }![16]u8 = for (text, 0..) |c, i| {
+            const digit = std.mem.findScalar(u8, alphabet, c) orelse break error.InvalidCharacter;
+            if (i == 0 and digit > 7) break error.Overflow;
+            reference = reference << 5 | digit;
+        } else bytes: {
+            var out: [16]u8 = undefined;
+            std.mem.writeInt(u128, &out, @intCast(reference), .big);
+            break :bytes out;
+        };
+        if (outcome) |out| {
+            try testing.expectEqualSlices(u8, &out, &(try decode(&text)));
+        } else |err| try testing.expectError(err, decode(&text));
+    }
+}

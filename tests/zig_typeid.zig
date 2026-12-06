@@ -186,3 +186,28 @@ test "works as a value and as a map key" {
     try testing.expect(other.hash() != id.hash());
     try testing.expect(map.get(other) == null);
 }
+
+test "Kind.parse answers what parse and the prefix check answer" {
+    const Mesh = Kind("mesh");
+    var prng: std.Random.DefaultPrng = .init(0x7D_C1D);
+    const rng = prng.random();
+    const prefixes = [_][]const u8{ "mesh", "mesg", "mes", "meshy", "", "me_sh", "_mesh", "Mesh", "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm" };
+    for (0..20000) |round| {
+        var bytes: [16]u8 = undefined;
+        rng.bytes(&bytes);
+        const prefix_text = prefixes[rng.uintLessThan(usize, prefixes.len)];
+        var buf: [max_string_len + 8]u8 = undefined;
+        var suffix_text = (init("", .fromBytes(bytes)) catch unreachable).suffix();
+        if (round % 7 == 0) suffix_text[0] = "0189abz"[rng.uintLessThan(usize, 7)];
+        var text = std.fmt.bufPrint(&buf, "{s}{s}{s}", .{ prefix_text, if (prefix_text.len > 0 or round % 5 == 0) "_" else "", &suffix_text }) catch unreachable;
+        if (round % 3 == 0) text[rng.uintLessThan(usize, text.len)] = "_Az0-"[rng.uintLessThan(usize, 5)];
+        if (round % 11 == 0) text = text[0..rng.uintLessThan(usize, text.len + 1)];
+        const expected: Mesh.ParseError!TypeId = if (parse(text)) |value|
+            (if (value.hasPrefix("mesh")) value else error.WrongPrefix)
+        else |err|
+            err;
+        if (expected) |want| {
+            try testing.expect((try Mesh.parse(text)).eql(want));
+        } else |err| try testing.expectError(err, Mesh.parse(text));
+    }
+}

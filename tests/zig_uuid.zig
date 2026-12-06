@@ -265,3 +265,77 @@ test "works as a value and as a map key" {
     copy.bytes[0] = 0;
     try testing.expectEqual(@as(u8, 0xF8), id.bytes[0]);
 }
+
+test "parse agrees with the plain reading of the digits, in every form" {
+    // Dashes skipped, any other non-hex byte refused, exactly 32 digits: the
+    // canonical form, its uppercase, compact and URN forms, and each damaged
+    // in a byte or two.
+    var prng: std.Random.DefaultPrng = .init(0x9A85E);
+    const rng = prng.random();
+    for (0..20000) |round| {
+        var bytes: [16]u8 = undefined;
+        rng.bytes(&bytes);
+        const id = fromBytes(bytes);
+        var buffer: [45]u8 = undefined;
+        const text: []u8 = switch (round % 4) {
+            0, 1 => blk: {
+                buffer[0..36].* = id.toStringCase(if (round % 4 == 0) .lower else .upper);
+                break :blk buffer[0..36];
+            },
+            2 => blk: {
+                const dashed = id.toString();
+                var n: usize = 0;
+                for (dashed) |c| if (c != '-') {
+                    buffer[n] = c;
+                    n += 1;
+                };
+                break :blk buffer[0..n];
+            },
+            else => blk: {
+                buffer = id.toUrn();
+                break :blk buffer[0..45];
+            },
+        };
+        try testing.expect((try parse(text)).eql(id));
+        const body = if (round % 4 == 3) text[9..] else text;
+        for (0..1 + round % 2) |_| body[rng.uintLessThan(usize, body.len)] = switch (rng.uintLessThan(u8, 4)) {
+            0 => '-',
+            1 => "0123456789abcdefABCDEF"[rng.uintLessThan(usize, 22)],
+            else => rng.int(u8),
+        };
+        var digits: usize = 0;
+        var value: u128 = 0;
+        const expected: Uuid.ParseError!Uuid = for (body) |c| {
+            if (c == '-') continue;
+            const digit = std.fmt.charToDigit(c, 16) catch break error.InvalidCharacter;
+            if (digits == 32) break error.InvalidLength;
+            value = value << 4 | digit;
+            digits += 1;
+        } else if (digits != 32) error.InvalidLength else fromInt(value);
+        if (body.len >= 2 and body[0] == '{' and body[body.len - 1] == '}') continue; // braces: another form
+        if (expected) |want| {
+            try testing.expect((try parse(text)).eql(want));
+        } else |err| try testing.expectError(err, parse(text));
+    }
+}
+
+test "fromName is SHA-1 over the namespace and the name" {
+    var prng: std.Random.DefaultPrng = .init(0x5A1);
+    const rng = prng.random();
+    var name: [300]u8 = undefined;
+    for (0..2000) |round| {
+        const len = round % 300;
+        rng.bytes(name[0..len]);
+        var ns_bytes: [16]u8 = undefined;
+        rng.bytes(&ns_bytes);
+        var sha: std.crypto.hash.Sha1 = .init(.{});
+        sha.update(&ns_bytes);
+        sha.update(name[0..len]);
+        var digest: [20]u8 = undefined;
+        sha.final(&digest);
+        var expected = digest[0..16].*;
+        expected[6] = (expected[6] & 0x0F) | 0x50;
+        expected[8] = (expected[8] & 0x3F) | 0x80;
+        try testing.expectEqualSlices(u8, &expected, &fromName(fromBytes(ns_bytes), name[0..len]).bytes);
+    }
+}

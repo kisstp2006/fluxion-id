@@ -298,6 +298,7 @@ prints every id as it goes.
 zig build test        # run the test suite
 zig build example     # build and run the demo tour
 zig build docs        # generate API docs into zig-out/docs
+zig build bench       # time ids and handle tables (-- --out id.json writes fluxion-bench-v1)
 ```
 
 The ids are checked against the published vectors: RFC 9562's own name-based

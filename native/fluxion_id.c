@@ -6,17 +6,25 @@
 uint32_t fxi_abi_version(void) { return FXI_ABI_VERSION; }
 size_t fxi_typeid_size(void) { return sizeof(fxi_typeid); }
 static int valid(const void *p, size_t n) { return p || !n; }
-static const char hex_lower[] = "0123456789abcdef", hex_upper[] = "0123456789ABCDEF";
-static const char alphabet[] = "0123456789abcdefghjkmnpqrstvwxyz";
-static int hex(uint8_t c) {
-    if (c >= '0' && c <= '9')
-        return c - '0';
-    if (c >= 'a' && c <= 'f')
-        return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F')
-        return c - 'A' + 10;
-    return -1;
+static uint32_t be32(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
+static const char alphabet[] = "0123456789abcdefghjkmnpqrstvwxyz";
+/* Each digit's value plus one; zero is no digit. */
+static const uint8_t hex_values[256] = {
+    ['0'] = 1,  ['1'] = 2,  ['2'] = 3,  ['3'] = 4,  ['4'] = 5,  ['5'] = 6,  ['6'] = 7,
+    ['7'] = 8,  ['8'] = 9,  ['9'] = 10, ['a'] = 11, ['b'] = 12, ['c'] = 13, ['d'] = 14,
+    ['e'] = 15, ['f'] = 16, ['A'] = 11, ['B'] = 12, ['C'] = 13, ['D'] = 14, ['E'] = 15,
+    ['F'] = 16,
+};
+static const uint8_t base32_values[256] = {
+    ['0'] = 1,  ['1'] = 2,  ['2'] = 3,  ['3'] = 4,  ['4'] = 5,  ['5'] = 6,  ['6'] = 7,
+    ['7'] = 8,  ['8'] = 9,  ['9'] = 10, ['a'] = 11, ['b'] = 12, ['c'] = 13, ['d'] = 14,
+    ['e'] = 15, ['f'] = 16, ['g'] = 17, ['h'] = 18, ['j'] = 19, ['k'] = 20, ['m'] = 21,
+    ['n'] = 22, ['p'] = 23, ['q'] = 24, ['r'] = 25, ['s'] = 26, ['t'] = 27, ['v'] = 28,
+    ['w'] = 29, ['x'] = 30, ['y'] = 31, ['z'] = 32,
+};
+static int hex(uint8_t c) { return (int)hex_values[c] - 1; }
 static int compare(const uint8_t *a, size_t an, const uint8_t *b, size_t bn) {
     size_t n = an < bn ? an : bn;
     int order = n ? memcmp(a, b, n) : 0;
@@ -26,9 +34,30 @@ static void stamp(fxi_uuid *id, uint32_t version) {
     id->bytes[6] = (uint8_t)((id->bytes[6] & 15) | (version << 4));
     id->bytes[8] = (uint8_t)((id->bytes[8] & 63) | 128);
 }
+/* The canonical 8-4-4-4-12 form, the one almost every caller has; zero when
+   the text is anything else, which the general path then reads. */
+static const uint8_t dashed_at[16] = {0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34};
+static int parse_canonical(fxi_uuid *out, const uint8_t *text) {
+    const uint8_t *at = dashed_at;
+    if (text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-')
+        return 0;
+    unsigned bad = 0;
+    fxi_uuid id;
+    for (size_t i = 0; i < 16; ++i) {
+        unsigned high = hex_values[text[at[i]]], low = hex_values[text[at[i] + 1]];
+        bad |= (high - 1) | (low - 1);
+        id.bytes[i] = (uint8_t)((high - 1) << 4 | (low - 1));
+    }
+    if (bad & ~15u)
+        return 0;
+    *out = id;
+    return 1;
+}
 int fxi_uuid_parse(fxi_uuid *out, const uint8_t *text, size_t n) {
     if (!out || !valid(text, n))
         return FXI_INVALID_ARGUMENT;
+    if (n == 36 && parse_canonical(out, text))
+        return 0;
     static const char urn[] = "urn:uuid:";
     size_t offset = 0;
     if (n >= 9) {
@@ -79,21 +108,41 @@ int fxi_uuid_format(uint8_t *out, size_t cap, const fxi_uuid *id, uint32_t upper
     size_t size = style == 1 ? 32 : style == 2 ? 45 : 36;
     if (cap < size)
         return FXI_NO_SPACE;
-    uint8_t encoded[45];
-    size_t at = 0;
-    const char *digits = upper ? hex_upper : hex_lower;
+    /* Eight bytes to sixteen digits at once: each nibble spread to a byte,
+       then '0' added, and the distance to 'a' or 'A' for the ones past 9. */
+    uint8_t compact[32];
+    uint64_t letter = upper ? 0x07 : 0x27;
+    for (size_t half = 0; half < 2; ++half) {
+        for (size_t quarter = 0; quarter < 2; ++quarter) {
+            uint64_t x = be32(id->bytes + 8 * half + 4 * quarter);
+            x = (x | x << 16) & UINT64_C(0x0000FFFF0000FFFF);
+            x = (x | x << 8) & UINT64_C(0x00FF00FF00FF00FF);
+            x = (x | x << 4) & UINT64_C(0x0F0F0F0F0F0F0F0F);
+            uint64_t past9 = ((x + UINT64_C(0x0606060606060606)) >> 4) & UINT64_C(0x0101010101010101);
+            x += UINT64_C(0x3030303030303030) + past9 * letter;
+            for (size_t i = 0; i < 8; ++i)
+                compact[16 * half + 8 * quarter + i] = (uint8_t)(x >> (56 - 8 * i));
+        }
+    }
+    uint8_t *o = out;
     if (style == 2) {
-        memcpy(encoded, "urn:uuid:", 9);
-        at = 9;
+        memcpy(o, "urn:uuid:", 9);
+        o += 9;
     }
-    for (size_t i = 0; i < 16; ++i) {
-        if (style != 1 && (i == 4 || i == 6 || i == 8 || i == 10))
-            encoded[at++] = '-';
-        encoded[at++] = (uint8_t)digits[id->bytes[i] >> 4];
-        encoded[at++] = (uint8_t)digits[id->bytes[i] & 15];
+    if (style == 1)
+        memcpy(o, compact, 32);
+    else {
+        memcpy(o, compact, 8);
+        o[8] = '-';
+        memcpy(o + 9, compact + 8, 4);
+        o[13] = '-';
+        memcpy(o + 14, compact + 12, 4);
+        o[18] = '-';
+        memcpy(o + 19, compact + 16, 4);
+        o[23] = '-';
+        memcpy(o + 24, compact + 20, 12);
     }
-    memcpy(out, encoded, at);
-    *written = at;
+    *written = size;
     return 0;
 }
 int fxi_uuid_random(fxi_uuid *out, fxi_random_fn random, void *ctx) {
@@ -176,47 +225,40 @@ typedef struct sha1 {
     size_t used;
 } sha1;
 static uint32_t rotl(uint32_t x, uint32_t n) { return (x << n) | (x >> (32 - n)); }
-static uint32_t be32(const uint8_t *p) {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
-}
-static void sha_block(sha1 *s) {
+#define SHA_ROUND(f, k, i)                                                                         \
+    do {                                                                                           \
+        uint32_t t = rotl(a, 5) + (f) + e + (k) + w[i];                                            \
+        e = d;                                                                                     \
+        d = c;                                                                                     \
+        c = rotl(b, 30);                                                                           \
+        b = a;                                                                                     \
+        a = t;                                                                                     \
+    } while (0)
+static void sha_block(uint32_t h[5], const uint8_t *block) {
     uint32_t w[80];
     for (size_t i = 0; i < 16; ++i)
-        w[i] = be32(s->block + i * 4);
+        w[i] = be32(block + i * 4);
     for (size_t i = 16; i < 80; ++i)
         w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-    uint32_t a = s->h[0], b = s->h[1], c = s->h[2], d = s->h[3], e = s->h[4];
-    for (size_t i = 0; i < 80; ++i) {
-        uint32_t f, k;
-        if (i < 20) {
-            f = (b & c) | (~b & d);
-            k = 0x5A827999;
-        } else if (i < 40) {
-            f = b ^ c ^ d;
-            k = 0x6ED9EBA1;
-        } else if (i < 60) {
-            f = (b & c) | (b & d) | (c & d);
-            k = 0x8F1BBCDC;
-        } else {
-            f = b ^ c ^ d;
-            k = 0xCA62C1D6;
-        }
-        uint32_t t = rotl(a, 5) + f + e + k + w[i];
-        e = d;
-        d = c;
-        c = rotl(b, 30);
-        b = a;
-        a = t;
-    }
-    s->h[0] += a;
-    s->h[1] += b;
-    s->h[2] += c;
-    s->h[3] += d;
-    s->h[4] += e;
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (size_t i = 0; i < 20; ++i)
+        SHA_ROUND((b & c) | (~b & d), 0x5A827999u, i);
+    for (size_t i = 20; i < 40; ++i)
+        SHA_ROUND(b ^ c ^ d, 0x6ED9EBA1u, i);
+    for (size_t i = 40; i < 60; ++i)
+        SHA_ROUND((b & c) | (b & d) | (c & d), 0x8F1BBCDCu, i);
+    for (size_t i = 60; i < 80; ++i)
+        SHA_ROUND(b ^ c ^ d, 0xCA62C1D6u, i);
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
 }
+#undef SHA_ROUND
 static void sha_update(sha1 *s, const uint8_t *p, size_t n) {
     s->length += (uint64_t)n;
-    while (n) {
+    if (s->used) {
         size_t take = 64 - s->used;
         if (take > n)
             take = n;
@@ -224,11 +266,16 @@ static void sha_update(sha1 *s, const uint8_t *p, size_t n) {
         s->used += take;
         p += take;
         n -= take;
-        if (s->used == 64) {
-            sha_block(s);
-            s->used = 0;
-        }
+        if (s->used < 64)
+            return;
+        sha_block(s->h, s->block);
+        s->used = 0;
     }
+    for (; n >= 64; p += 64, n -= 64)
+        sha_block(s->h, p);
+    if (n)
+        memcpy(s->block, p, n);
+    s->used = n;
 }
 int fxi_uuid_from_name(fxi_uuid *out, const fxi_uuid *ns, const uint8_t *name, size_t n) {
     if (!out || !ns || !valid(name, n))
@@ -237,16 +284,19 @@ int fxi_uuid_from_name(fxi_uuid *out, const fxi_uuid *ns, const uint8_t *name, s
         return FXI_INVALID_LENGTH;
     sha1 s = {{0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0}, 0, {0}, 0};
     sha_update(&s, ns->bytes, 16);
-    sha_update(&s, name, n);
+    if (n)
+        sha_update(&s, name, n);
     uint64_t bits = s.length * 8;
-    const uint8_t marker = 128, zero = 0;
-    sha_update(&s, &marker, 1);
-    while (s.used != 56)
-        sha_update(&s, &zero, 1);
-    uint8_t length[8];
+    s.block[s.used++] = 128;
+    if (s.used > 56) {
+        memset(s.block + s.used, 0, 64 - s.used);
+        sha_block(s.h, s.block);
+        s.used = 0;
+    }
+    memset(s.block + s.used, 0, 56 - s.used);
     for (size_t i = 0; i < 8; ++i)
-        length[7 - i] = (uint8_t)(bits >> (8 * i));
-    sha_update(&s, length, 8);
+        s.block[63 - i] = (uint8_t)(bits >> (8 * i));
+    sha_block(s.h, s.block);
     fxi_uuid id;
     for (size_t i = 0; i < 16; ++i)
         id.bytes[i] = (uint8_t)(s.h[i / 4] >> (24 - 8 * (i % 4)));
@@ -336,55 +386,51 @@ static uint64_t hash_bytes(const uint8_t *p, size_t n) {
     return mix(lo ^ secret[0] ^ (uint64_t)n, hi ^ secret[1]);
 }
 uint64_t fxi_uuid_hash(const fxi_uuid *id) { return id ? hash_bytes(id->bytes, 16) : 0; }
+/* The 26 digits are the uuid's 128 bits behind two zero bits, five bits a
+   digit from the top: two 64-bit halves, shifted. */
+static uint64_t be64(const uint8_t *p) { return (uint64_t)be32(p) << 32 | be32(p + 4); }
 int fxi_base32_encode(uint8_t *out, size_t cap, const fxi_uuid *id) {
     if (!id || !valid(out, cap))
         return FXI_INVALID_ARGUMENT;
     if (cap < 26)
         return FXI_NO_SPACE;
-    uint8_t encoded[26];
-    for (size_t i = 0; i < 26; ++i) {
-        uint32_t digit = 0;
-        for (size_t j = 0; j < 5; ++j) {
-            size_t bit = i * 5 + j;
-            digit <<= 1;
-            if (bit >= 2) {
-                bit -= 2;
-                digit |= (id->bytes[bit / 8] >> (7 - bit % 8)) & 1;
-            }
+    uint64_t high = be64(id->bytes), low = be64(id->bytes + 8);
+    for (unsigned i = 0; i < 26; ++i) {
+        unsigned shift = 5 * (25 - i);
+        uint64_t digit;
+        if (shift >= 64)
+            digit = high >> (shift - 64);
+        else {
+            digit = low >> shift;
+            if (shift > 59)
+                digit |= high << (64 - shift);
         }
-        encoded[i] = (uint8_t)alphabet[digit];
+        out[i] = (uint8_t)alphabet[digit & 31];
     }
-    memcpy(out, encoded, 26);
     return 0;
-}
-static int digit32(uint8_t c) {
-    for (int i = 0; i < 32; i++)
-        if ((uint8_t)alphabet[i] == c)
-            return i;
-    return -1;
 }
 int fxi_base32_decode(fxi_uuid *out, const uint8_t *text, size_t n) {
     if (!out || !valid(text, n))
         return FXI_INVALID_ARGUMENT;
     if (n != 26)
         return FXI_INVALID_LENGTH;
-    int first = digit32(text[0]);
-    if (first < 0)
+    unsigned first = base32_values[text[0]];
+    if (!first)
         return FXI_INVALID_CHARACTER;
-    if (first > 7)
+    if (first - 1 > 7)
         return FXI_SUFFIX_OVERFLOW;
-    fxi_uuid id = {{0}};
-    for (size_t i = 0; i < 26; ++i) {
-        int d = digit32(text[i]);
-        if (d < 0)
+    uint64_t high = 0, low = first - 1;
+    for (size_t i = 1; i < 26; ++i) {
+        unsigned d = base32_values[text[i]];
+        if (!d)
             return FXI_INVALID_CHARACTER;
-        for (size_t j = 0; j < 5; ++j) {
-            size_t bit = i * 5 + j;
-            if (bit >= 2) {
-                bit -= 2;
-                id.bytes[bit / 8] |= (uint8_t)(((d >> (4 - j)) & 1) << (7 - bit % 8));
-            }
-        }
+        high = high << 5 | low >> 59;
+        low = low << 5 | (d - 1);
+    }
+    fxi_uuid id;
+    for (size_t i = 0; i < 8; ++i) {
+        id.bytes[i] = (uint8_t)(high >> (56 - 8 * i));
+        id.bytes[8 + i] = (uint8_t)(low >> (56 - 8 * i));
     }
     *out = id;
     return 0;
@@ -417,27 +463,41 @@ int fxi_typeid_init(fxi_typeid *out, const uint8_t *prefix, size_t n, const fxi_
     *out = id;
     return 0;
 }
-int fxi_typeid_parse(fxi_typeid *out, const uint8_t *text, size_t n) {
-    if (!out || !valid(text, n))
-        return FXI_INVALID_ARGUMENT;
+/* fxi_typeid_parse, where a prefix equal to known - one already checked - is
+   not checked again. */
+static int parse_typeid(fxi_typeid *out, const uint8_t *text, size_t n, const uint8_t *known,
+                        size_t known_len) {
     size_t cut = SIZE_MAX;
-    for (size_t i = 0; i < n; ++i)
-        if (text[i] == '_')
-            cut = i;
+    for (size_t i = n; i > 0; --i)
+        if (text[i - 1] == '_') {
+            cut = i - 1;
+            break;
+        }
     size_t prefix_len = cut == SIZE_MAX ? 0 : cut;
     if (cut == 0)
         return FXI_INVALID_PREFIX;
-    int rc = fxi_prefix_check(text, prefix_len);
-    if (rc)
-        return rc;
+    if (!known || prefix_len != known_len || (prefix_len && memcmp(text, known, prefix_len))) {
+        int rc = fxi_prefix_check(text, prefix_len);
+        if (rc)
+            return rc;
+    }
     size_t offset = cut == SIZE_MAX ? 0 : cut + 1;
     if (n - offset != 26)
         return FXI_INVALID_SUFFIX;
-    fxi_uuid uuid;
-    rc = fxi_base32_decode(&uuid, text + offset, 26);
+    fxi_typeid id = {{0}, 0, {{0}}};
+    int rc = fxi_base32_decode(&id.uuid, text + offset, 26);
     if (rc)
         return rc == FXI_SUFFIX_OVERFLOW ? rc : FXI_INVALID_SUFFIX;
-    return fxi_typeid_init(out, text, prefix_len, &uuid);
+    if (prefix_len)
+        memcpy(id.prefix_bytes, text, prefix_len);
+    id.prefix_len = (uint8_t)prefix_len;
+    *out = id;
+    return 0;
+}
+int fxi_typeid_parse(fxi_typeid *out, const uint8_t *text, size_t n) {
+    if (!out || !valid(text, n))
+        return FXI_INVALID_ARGUMENT;
+    return parse_typeid(out, text, n, NULL, 0);
 }
 static int type_valid(const fxi_typeid *id) {
     return id && id->prefix_len <= 63 && !fxi_prefix_check(id->prefix_bytes, id->prefix_len);
@@ -453,11 +513,13 @@ int fxi_typeid_parse_kind(fxi_typeid *out, const uint8_t *text, size_t n, const 
     int prefix_status = fxi_prefix_check(prefix, pn);
     if (prefix_status)
         return prefix_status;
+    if (!valid(text, n))
+        return FXI_INVALID_ARGUMENT;
     fxi_typeid id;
-    int rc = fxi_typeid_parse(&id, text, n);
+    int rc = parse_typeid(&id, text, n, prefix, pn);
     if (rc)
         return rc;
-    if (!fxi_typeid_has_prefix(&id, prefix, pn))
+    if (id.prefix_len != pn || (pn && memcmp(id.prefix_bytes, prefix, pn)))
         return FXI_WRONG_PREFIX;
     *out = id;
     return 0;
@@ -542,14 +604,8 @@ static int table_valid(const fxi_table *t) {
         return 0;
     return t->first_free == FXI_END || t->first_free < t->count;
 }
-static uint32_t meta(const fxi_table *t, size_t index, size_t offset) {
-    uint32_t value;
-    memcpy(&value, (const uint8_t *)t->slots + index * t->stride + offset, 4);
-    return value;
-}
-static void set_meta(fxi_table *t, size_t index, size_t offset, uint32_t value) {
-    memcpy((uint8_t *)t->slots + index * t->stride + offset, &value, 4);
-}
+#define meta fxi_table_meta_unchecked
+#define set_meta fxi_table_set_meta_unchecked
 void fxi_table_init(fxi_table *t, fxi_slot *slots, size_t capacity) {
     if (!t)
         return;
@@ -565,29 +621,7 @@ void fxi_table_init(fxi_table *t, fxi_slot *slots, size_t capacity) {
 int fxi_table_add(fxi_table *t, uint64_t *handle) {
     if (!handle || !table_valid(t))
         return FXI_INVALID_ARGUMENT;
-    size_t index;
-    uint32_t gen;
-    if (t->first_free != FXI_END) {
-        index = t->first_free;
-        gen = meta(t, index, t->generation_offset);
-        uint32_t next = meta(t, index, t->next_offset);
-        if (!gen || meta(t, index, t->occupied_offset) ||
-            (next != FXI_END && (next >= t->count || next == index)))
-            return FXI_INVALID_ARGUMENT;
-        t->first_free = next;
-    } else {
-        if (t->count == t->capacity)
-            return FXI_NO_SPACE;
-        index = t->count;
-        gen = 1;
-        set_meta(t, index, t->generation_offset, 1);
-        set_meta(t, index, t->next_offset, FXI_END);
-        ++t->count;
-    }
-    set_meta(t, index, t->occupied_offset, 1);
-    ++t->live;
-    *handle = fxi_handle_make((uint32_t)index, gen);
-    return 0;
+    return fxi_table_add_unchecked(t, handle);
 }
 int fxi_table_contains(const fxi_table *t, uint64_t handle) {
     if (!table_valid(t))
@@ -598,15 +632,7 @@ static uint32_t next_generation(uint32_t gen) { return gen == UINT32_MAX ? 1 : g
 int fxi_table_remove(fxi_table *t, uint64_t handle) {
     if (!table_valid(t))
         return FXI_INVALID_ARGUMENT;
-    if (!fxi_table_contains(t, handle))
-        return FXI_NOT_FOUND;
-    size_t index = fxi_handle_index(handle);
-    set_meta(t, index, t->occupied_offset, 0);
-    set_meta(t, index, t->generation_offset, next_generation(fxi_handle_generation(handle)));
-    set_meta(t, index, t->next_offset, t->first_free);
-    t->first_free = (uint32_t)index;
-    --t->live;
-    return 0;
+    return fxi_table_remove_unchecked(t, handle);
 }
 int fxi_table_clear(fxi_table *t) {
     if (!table_valid(t))
@@ -626,14 +652,7 @@ int fxi_table_clear(fxi_table *t) {
     return 0;
 }
 int fxi_table_next(const fxi_table *t, size_t *cursor, uint64_t *handle) {
-    if (!cursor || !handle || !table_valid(t) || *cursor > t->count)
+    if (!cursor || !handle || !table_valid(t))
         return FXI_INVALID_ARGUMENT;
-    while (*cursor < t->count) {
-        size_t i = (*cursor)++;
-        if (meta(t, i, t->occupied_offset)) {
-            *handle = fxi_handle_make((uint32_t)i, meta(t, i, t->generation_offset));
-            return 0;
-        }
-    }
-    return FXI_NOT_FOUND;
+    return fxi_table_next_unchecked(t, cursor, handle);
 }

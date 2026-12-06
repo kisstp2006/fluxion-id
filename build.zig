@@ -33,6 +33,23 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(compat_tests).step);
     addNative(b, target, optimize, test_step, platform);
 
+    // zig build bench [-- --out id.json]: minting, parsing, printing and
+    // handle tables timed, from a fixed seed. Always optimised, the C core
+    // included: a debug build's timings say nothing.
+    const bench_optimize: std.lang.Optimize = if (optimize == .debug) .fast else optimize;
+    const bench_lib = b.createModule(library(b, target, bench_optimize));
+    addLibrarySources(b, bench_lib, target, bench_optimize);
+    const bench = b.addExecutable(.{ .name = "fluxion-id-bench", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/bench.zig"),
+        .target = target,
+        .optimize = bench_optimize,
+        .imports = &.{.{ .name = "fluxion_id", .module = bench_lib }},
+    }) });
+    platform.apply(b, bench, false);
+    const run_bench = b.addRunArtifact(bench);
+    run_bench.addPassthruArgs();
+    b.step("bench", "Time minting, parsing and resolving ids").dependOn(&run_bench.step);
+
     // The library as a browser build has it, built and never run: see
     // tests/wasm_check.zig.
     const wasm = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
@@ -81,12 +98,23 @@ fn addLibrarySources(b: *std.Build, mod: *std.Build.Module, target: std.Build.Re
     mod.addImport("c", cApi(b, target, optimize));
     mod.addIncludePath(b.path("include"));
     if (target.result.os.tag == .freestanding) mod.addIncludePath(b.path("native/freestanding"));
-    mod.addCSourceFile(.{ .file = b.path("native/fluxion_id.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    mod.addCSourceFile(.{ .file = b.path("native/fluxion_id.c"), .flags = coreFlags(optimize, false) });
+}
+/// The C core's compiler flags. A debug build still gets the core optimised:
+/// the engine runs debug builds in the editor. Zig puts these flags after its
+/// own -O0, so -O2 wins; debug info and the sanitizer stay as the mode has them.
+fn coreFlags(optimize: std.lang.Optimize, shared: bool) []const []const u8 {
+    const debug = optimize == .debug;
+    if (shared) return if (debug)
+        &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DFXI_SHARED", "-DFXI_BUILD", "-O2" }
+    else
+        &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DFXI_SHARED", "-DFXI_BUILD" };
+    return if (debug) &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2" } else &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" };
 }
 fn module(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, shared: bool) *std.Build.Module {
     const m = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .pic = true });
     m.addIncludePath(b.path("include"));
-    m.addCSourceFile(.{ .file = b.path("native/fluxion_id.c"), .flags = if (shared) &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DFXI_SHARED", "-DFXI_BUILD" } else &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    m.addCSourceFile(.{ .file = b.path("native/fluxion_id.c"), .flags = coreFlags(optimize, shared) });
 
     return m;
 }
@@ -102,8 +130,9 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
         var symbols: std.ArrayList([]const u8) = .empty;
         var lines = std.mem.splitScalar(u8, @embedFile("include/fluxion_id.h"), '\n');
         while (lines.next()) |line| {
-            // An inline function is the caller's own, with nothing to export.
-            if (std.mem.startsWith(u8, std.mem.trimStart(u8, line, " "), "static")) continue;
+            // Only the declared API: an inline function is the caller's own,
+            // with nothing to export.
+            if (!std.mem.startsWith(u8, std.mem.trimStart(u8, line, " "), "FXI_API ")) continue;
             if (std.mem.find(u8, line, " fxi_")) |start| {
                 if (std.mem.findScalarPos(u8, line, start, '(')) |end| symbols.append(b.allocator, line[start + 1 .. end]) catch @panic("out of memory");
             }

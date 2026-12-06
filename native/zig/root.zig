@@ -196,9 +196,16 @@ pub const TypeId = extern struct {
                 return of(Uuid.sortable(rng, unix_ms));
             }
             pub fn parse(text: []const u8) @This().ParseError!TypeId {
-                const value = try TypeId.parse(text);
-                if (!value.hasPrefix(prefix_text)) return error.WrongPrefix;
-                return value;
+                // The C's own parse against a known prefix, which checks it once.
+                var out: c.fxi_typeid = undefined;
+                switch (c.fxi_typeid_parse_kind(&out, text.ptr, text.len, prefix_text.ptr, prefix_text.len)) {
+                    c.FXI_OK => return fromNative(out),
+                    c.FXI_PREFIX_TOO_LONG => return error.PrefixTooLong,
+                    c.FXI_INVALID_PREFIX => return error.InvalidPrefix,
+                    c.FXI_SUFFIX_OVERFLOW => return error.SuffixOverflow,
+                    c.FXI_WRONG_PREFIX => return error.WrongPrefix,
+                    else => return error.InvalidSuffix,
+                }
             }
             pub fn matches(value: TypeId) bool {
                 return value.hasPrefix(prefix_text);
@@ -307,9 +314,10 @@ pub const handle = struct {
                     if (self.slots.items.len >= end) return error.OutOfMemory;
                     try self.slots.ensureUnusedCapacity(gpa, 1);
                 }
+                // The table is well formed however it is used (see contains).
                 var view = self.native();
                 var result: u64 = undefined;
-                check(c.fxi_table_add(&view, &result));
+                check(c.fxi_table_add_unchecked(&view, &result));
                 self.sync(view);
                 const h = H.fromInt(result);
                 self.slots.items[h.index].value = value;
@@ -318,7 +326,7 @@ pub const handle = struct {
             pub fn remove(self: *Self, h: H) ?T {
                 const value = (self.get(h) orelse return null).*;
                 var view = self.native();
-                check(c.fxi_table_remove(&view, h.toInt()));
+                check(c.fxi_table_remove_unchecked(&view, h.toInt()));
                 self.sync(view);
                 self.slots.items[h.index].value = null;
                 return value;
@@ -360,7 +368,7 @@ pub const handle = struct {
                     const view = self.table.native();
                     var cursor: usize = self.index;
                     var result: u64 = undefined;
-                    const status = c.fxi_table_next(&view, &cursor, &result);
+                    const status = c.fxi_table_next_unchecked(&view, &cursor, &result);
                     if (status == c.FXI_NOT_FOUND) return null;
                     check(status);
                     self.index = @intCast(cursor);
