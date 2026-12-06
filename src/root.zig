@@ -4,7 +4,7 @@ const std = @import("std");
 const literals = @import("literals.zig");
 const c = @import("c");
 fn check(status: c_int) void {
-    if (status != c.FXI_OK) @panic("fluxion-id native operation failed");
+    if (status != c.FX_ID_OK) @panic("fluxion-id native operation failed");
 }
 fn randomBytes(context: ?*anyopaque, out: [*c]u8, len: usize) callconv(.c) c_int {
     const rng: *std.Random = @ptrCast(@alignCast(context.?));
@@ -31,7 +31,7 @@ pub const Uuid = extern struct {
         pub const oid = parseComptime("6ba7b812-9dad-11d1-80b4-00c04fd430c8");
         pub const x500 = parseComptime("6ba7b814-9dad-11d1-80b4-00c04fd430c8");
     };
-    fn native(self: Uuid) c.fxi_uuid {
+    fn native(self: Uuid) c.fx_id_uuid {
         return .{ .bytes = self.bytes };
     }
     pub fn fromBytes(bytes: [16]u8) Uuid {
@@ -47,14 +47,14 @@ pub const Uuid = extern struct {
     }
     pub fn random(rng: std.Random) Uuid {
         var source = rng;
-        var out: c.fxi_uuid = undefined;
-        check(c.fxi_uuid_random(&out, randomBytes, &source));
+        var out: c.fx_id_uuid = undefined;
+        check(c.fx_id_uuid_random(&out, randomBytes, &source));
         return .fromBytes(out.bytes);
     }
     pub fn sortable(rng: std.Random, unix_ms: i64) Uuid {
         var source = rng;
-        var out: c.fxi_uuid = undefined;
-        check(c.fxi_uuid_sortable(&out, randomBytes, &source, unix_ms));
+        var out: c.fx_id_uuid = undefined;
+        check(c.fx_id_uuid_sortable(&out, randomBytes, &source, unix_ms));
         return .fromBytes(out.bytes);
     }
     pub const Clock = struct {
@@ -62,11 +62,11 @@ pub const Uuid = extern struct {
         counter: u12,
         pub const init: Clock = .{ .last_ms = std.math.minInt(i64), .counter = 0 };
         pub fn next(self: *Clock, rng: std.Random, unix_ms: i64) Uuid {
-            var clock: c.fxi_clock = .{ .last_ms = self.last_ms, .counter = self.counter, .reserved = 0 };
+            var clock: c.fx_id_clock = .{ .last_ms = self.last_ms, .counter = self.counter, .reserved = 0 };
             var source = rng;
-            var out: c.fxi_uuid = undefined;
-            const status = c.fxi_clock_next(&clock, &out, randomBytes, &source, unix_ms);
-            if (status == c.FXI_EXHAUSTED) @panic("fluxion-id: UUID clock exhausted");
+            var out: c.fx_id_uuid = undefined;
+            const status = c.fx_id_clock_next(&clock, &out, randomBytes, &source, unix_ms);
+            if (status == c.FX_ID_EXHAUSTED) @panic("fluxion-id: UUID clock exhausted");
             check(status);
             self.last_ms = clock.last_ms;
             self.counter = @intCast(clock.counter);
@@ -75,15 +75,15 @@ pub const Uuid = extern struct {
     };
     pub fn fromName(namespace: Uuid, name: []const u8) Uuid {
         const ns = namespace.native();
-        var out: c.fxi_uuid = undefined;
-        check(c.fxi_uuid_from_name(&out, &ns, name.ptr, name.len));
+        var out: c.fx_id_uuid = undefined;
+        check(c.fx_id_uuid_from_name(&out, &ns, name.ptr, name.len));
         return .fromBytes(out.bytes);
     }
     pub fn parse(text: []const u8) ParseError!Uuid {
-        var out: c.fxi_uuid = undefined;
-        switch (c.fxi_uuid_parse(&out, text.ptr, text.len)) {
-            c.FXI_OK => return .fromBytes(out.bytes),
-            c.FXI_INVALID_CHARACTER => return error.InvalidCharacter,
+        var out: c.fx_id_uuid = undefined;
+        switch (c.fx_id_uuid_parse(&out, text.ptr, text.len)) {
+            c.FX_ID_OK => return .fromBytes(out.bytes),
+            c.FX_ID_INVALID_CHARACTER => return error.InvalidCharacter,
             else => return error.InvalidLength,
         }
     }
@@ -97,14 +97,14 @@ pub const Uuid = extern struct {
         var out: [string_len]u8 = undefined;
         const value = self.native();
         var written: usize = undefined;
-        check(c.fxi_uuid_format(&out, out.len, &value, @intFromBool(case == .upper), 0, &written));
+        check(c.fx_id_uuid_format(&out, out.len, &value, @intFromBool(case == .upper), 0, &written));
         return out;
     }
     pub fn toUrn(self: Uuid) [urn_len]u8 {
         var out: [urn_len]u8 = undefined;
         const value = self.native();
         var written: usize = undefined;
-        check(c.fxi_uuid_format(&out, out.len, &value, 0, 2, &written));
+        check(c.fx_id_uuid_format(&out, out.len, &value, 0, 2, &written));
         return out;
     }
     pub fn format(self: Uuid, w: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -112,16 +112,16 @@ pub const Uuid = extern struct {
     }
     pub fn version(self: Uuid) u4 {
         const value = self.native();
-        return @intCast(c.fxi_uuid_version(&value));
+        return @intCast(c.fx_id_uuid_version(&value));
     }
     pub fn variant(self: Uuid) Variant {
         const value = self.native();
-        return @fromBackingInt(@intCast(c.fxi_uuid_variant(&value)));
+        return @fromBackingInt(@intCast(c.fx_id_uuid_variant(&value)));
     }
     pub fn timestamp(self: Uuid) ?i64 {
         const value = self.native();
         var ms: i64 = undefined;
-        return if (c.fxi_uuid_timestamp(&value, &ms) == c.FXI_OK) ms else null;
+        return if (c.fx_id_uuid_timestamp(&value, &ms) == c.FX_ID_OK) ms else null;
     }
     pub fn isNil(self: Uuid) bool {
         return self.eql(nil);
@@ -135,14 +135,14 @@ pub const Uuid = extern struct {
     pub fn order(self: Uuid, other: Uuid) std.math.Order {
         const a = self.native();
         const b = other.native();
-        return ordering(c.fxi_uuid_compare(&a, &b));
+        return ordering(c.fx_id_uuid_compare(&a, &b));
     }
     pub fn lessThan(self: Uuid, other: Uuid) bool {
         return self.order(other) == .lt;
     }
     pub fn hash(self: Uuid) u64 {
         const value = self.native();
-        return c.fxi_uuid_hash(&value);
+        return c.fx_id_uuid_hash(&value);
     }
 };
 
@@ -155,28 +155,28 @@ pub const TypeId = extern struct {
     pub const max_string_len: usize = 90;
     pub const PrefixError = error{ PrefixTooLong, InvalidPrefix };
     pub const ParseError = PrefixError || error{ InvalidSuffix, SuffixOverflow };
-    fn native(self: TypeId) c.fxi_typeid {
+    fn native(self: TypeId) c.fx_id_typeid {
         return .{ .prefix_bytes = self.prefix_bytes, .prefix_len = self.prefix_len, .uuid = self.uuid.native() };
     }
-    fn fromNative(value: c.fxi_typeid) TypeId {
+    fn fromNative(value: c.fx_id_typeid) TypeId {
         return .{ .prefix_bytes = value.prefix_bytes, .prefix_len = value.prefix_len, .uuid = .fromBytes(value.uuid.bytes) };
     }
     pub fn init(prefix_text: []const u8, uuid: Uuid) PrefixError!TypeId {
-        var out: c.fxi_typeid = undefined;
+        var out: c.fx_id_typeid = undefined;
         const value = uuid.native();
-        switch (c.fxi_typeid_init(&out, prefix_text.ptr, prefix_text.len, &value)) {
-            c.FXI_OK => return fromNative(out),
-            c.FXI_PREFIX_TOO_LONG => return error.PrefixTooLong,
+        switch (c.fx_id_typeid_init(&out, prefix_text.ptr, prefix_text.len, &value)) {
+            c.FX_ID_OK => return fromNative(out),
+            c.FX_ID_PREFIX_TOO_LONG => return error.PrefixTooLong,
             else => return error.InvalidPrefix,
         }
     }
     pub fn parse(text: []const u8) ParseError!TypeId {
-        var out: c.fxi_typeid = undefined;
-        switch (c.fxi_typeid_parse(&out, text.ptr, text.len)) {
-            c.FXI_OK => return fromNative(out),
-            c.FXI_PREFIX_TOO_LONG => return error.PrefixTooLong,
-            c.FXI_INVALID_PREFIX => return error.InvalidPrefix,
-            c.FXI_SUFFIX_OVERFLOW => return error.SuffixOverflow,
+        var out: c.fx_id_typeid = undefined;
+        switch (c.fx_id_typeid_parse(&out, text.ptr, text.len)) {
+            c.FX_ID_OK => return fromNative(out),
+            c.FX_ID_PREFIX_TOO_LONG => return error.PrefixTooLong,
+            c.FX_ID_INVALID_PREFIX => return error.InvalidPrefix,
+            c.FX_ID_SUFFIX_OVERFLOW => return error.SuffixOverflow,
             else => return error.InvalidSuffix,
         }
     }
@@ -197,13 +197,13 @@ pub const TypeId = extern struct {
             }
             pub fn parse(text: []const u8) @This().ParseError!TypeId {
                 // The C's own parse against a known prefix, which checks it once.
-                var out: c.fxi_typeid = undefined;
-                switch (c.fxi_typeid_parse_kind(&out, text.ptr, text.len, prefix_text.ptr, prefix_text.len)) {
-                    c.FXI_OK => return fromNative(out),
-                    c.FXI_PREFIX_TOO_LONG => return error.PrefixTooLong,
-                    c.FXI_INVALID_PREFIX => return error.InvalidPrefix,
-                    c.FXI_SUFFIX_OVERFLOW => return error.SuffixOverflow,
-                    c.FXI_WRONG_PREFIX => return error.WrongPrefix,
+                var out: c.fx_id_typeid = undefined;
+                switch (c.fx_id_typeid_parse_kind(&out, text.ptr, text.len, prefix_text.ptr, prefix_text.len)) {
+                    c.FX_ID_OK => return fromNative(out),
+                    c.FX_ID_PREFIX_TOO_LONG => return error.PrefixTooLong,
+                    c.FX_ID_INVALID_PREFIX => return error.InvalidPrefix,
+                    c.FX_ID_SUFFIX_OVERFLOW => return error.SuffixOverflow,
+                    c.FX_ID_WRONG_PREFIX => return error.WrongPrefix,
                     else => return error.InvalidSuffix,
                 }
             }
@@ -217,12 +217,12 @@ pub const TypeId = extern struct {
     }
     pub fn hasPrefix(self: *const TypeId, text: []const u8) bool {
         const value = self.native();
-        return c.fxi_typeid_has_prefix(&value, text.ptr, text.len) != 0;
+        return c.fx_id_typeid_has_prefix(&value, text.ptr, text.len) != 0;
     }
     pub fn suffix(self: TypeId) [suffix_len]u8 {
         const value = self.uuid.native();
         var out: [suffix_len]u8 = undefined;
-        check(c.fxi_base32_encode(&out, out.len, &value));
+        check(c.fx_id_base32_encode(&out, out.len, &value));
         return out;
     }
     pub fn stringLen(self: TypeId) usize {
@@ -231,7 +231,7 @@ pub const TypeId = extern struct {
     pub fn toString(self: *const TypeId, buf: *[max_string_len]u8) []u8 {
         const value = self.native();
         var n: usize = undefined;
-        check(c.fxi_typeid_format(buf, buf.len, &value, &n));
+        check(c.fx_id_typeid_format(buf, buf.len, &value, &n));
         return buf[0..n];
     }
     pub fn format(self: TypeId, w: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -247,14 +247,14 @@ pub const TypeId = extern struct {
     pub fn order(self: TypeId, other: TypeId) std.math.Order {
         const a = self.native();
         const b = other.native();
-        return ordering(c.fxi_typeid_compare(&a, &b));
+        return ordering(c.fx_id_typeid_compare(&a, &b));
     }
     pub fn lessThan(self: TypeId, other: TypeId) bool {
         return self.order(other) == .lt;
     }
     pub fn hash(self: *const TypeId) u64 {
         const value = self.native();
-        return c.fxi_typeid_hash(&value);
+        return c.fx_id_typeid_hash(&value);
     }
 };
 
@@ -281,7 +281,7 @@ pub const handle = struct {
             pub fn format(self: Self, w: *std.Io.Writer) std.Io.Writer.Error!void {
                 var out: [22]u8 = undefined;
                 var n: usize = undefined;
-                check(c.fxi_handle_format(&out, out.len, self.toInt(), &n));
+                check(c.fx_id_handle_format(&out, out.len, self.toInt(), &n));
                 try w.writeAll(out[0..n]);
             }
         };
@@ -297,10 +297,10 @@ pub const handle = struct {
             first_free: u32 = end,
             live: usize = 0,
             pub const empty: Self = .{};
-            fn native(self: *const Self) c.fxi_table {
+            fn native(self: *const Self) c.fx_id_table {
                 return .{ .slots = self.slots.items.ptr, .capacity = @min(self.slots.capacity, end), .count = self.slots.items.len, .stride = @sizeOf(Slot), .generation_offset = @offsetOf(Slot, "generation"), .next_offset = @offsetOf(Slot, "next_free"), .occupied_offset = @offsetOf(Slot, "occupied"), .live = self.live, .first_free = self.first_free };
             }
-            fn sync(self: *Self, view: c.fxi_table) void {
+            fn sync(self: *Self, view: c.fx_id_table) void {
                 self.slots.items.len = view.count;
                 self.first_free = view.first_free;
                 self.live = view.live;
@@ -317,7 +317,7 @@ pub const handle = struct {
                 // The table is well formed however it is used (see contains).
                 var view = self.native();
                 var result: u64 = undefined;
-                check(c.fxi_table_add_unchecked(&view, &result));
+                check(c.fx_id_table_add_unchecked(&view, &result));
                 self.sync(view);
                 const h = H.fromInt(result);
                 self.slots.items[h.index].value = value;
@@ -326,14 +326,14 @@ pub const handle = struct {
             pub fn remove(self: *Self, h: H) ?T {
                 const value = (self.get(h) orelse return null).*;
                 var view = self.native();
-                check(c.fxi_table_remove_unchecked(&view, h.toInt()));
+                check(c.fx_id_table_remove_unchecked(&view, h.toInt()));
                 self.sync(view);
                 self.slots.items[h.index].value = null;
                 return value;
             }
             pub fn clearRetainingCapacity(self: *Self) void {
                 var view = self.native();
-                check(c.fxi_table_clear(&view));
+                check(c.fx_id_table_clear(&view));
                 self.sync(view);
                 for (self.slots.items) |*slot| slot.value = null;
             }
@@ -349,7 +349,7 @@ pub const handle = struct {
                 // The table is well formed however it is used: the C's own
                 // lookup, inline, without checking it again each time.
                 const view = self.native();
-                return c.fxi_table_contains_unchecked(&view, h.toInt()) != 0;
+                return c.fx_id_table_contains_unchecked(&view, h.toInt()) != 0;
             }
             pub fn count(self: *const Self) usize {
                 return self.live;
@@ -368,8 +368,8 @@ pub const handle = struct {
                     const view = self.table.native();
                     var cursor: usize = self.index;
                     var result: u64 = undefined;
-                    const status = c.fxi_table_next_unchecked(&view, &cursor, &result);
-                    if (status == c.FXI_NOT_FOUND) return null;
+                    const status = c.fx_id_table_next_unchecked(&view, &cursor, &result);
+                    if (status == c.FX_ID_NOT_FOUND) return null;
                     check(status);
                     self.index = @intCast(cursor);
                     const h = H.fromInt(result);

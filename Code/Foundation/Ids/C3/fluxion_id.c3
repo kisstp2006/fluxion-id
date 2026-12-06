@@ -105,41 +105,41 @@ constset Variant : uint
 	RESERVED,
 }
 
-extern fn uint fxi_abi_version();
-extern fn usz fxi_typeid_size();
-extern fn CInt fxi_uuid_parse(Uuid* out, char* text, usz length);
-extern fn CInt fxi_uuid_format(char* out, usz capacity, Uuid* id, uint upper, Style style, usz* written);
-extern fn CInt fxi_uuid_random(Uuid* out, RandomFn random, void* context);
-extern fn CInt fxi_uuid_sortable(Uuid* out, RandomFn random, void* context, long unix_ms);
-extern fn CInt fxi_uuid_counted(Uuid* out, char* tail, long unix_ms, uint counter);
-extern fn void fxi_clock_init(Clock* clock);
-extern fn CInt fxi_clock_next(Clock* clock, Uuid* out, RandomFn random, void* context, long unix_ms);
-extern fn CInt fxi_uuid_from_name(Uuid* out, Uuid* namespace_id, char* name, usz length);
-extern fn uint fxi_uuid_version(Uuid* id);
-extern fn Variant fxi_uuid_variant(Uuid* id);
-extern fn CInt fxi_uuid_timestamp(Uuid* id, long* milliseconds);
-extern fn CInt fxi_uuid_compare(Uuid* a, Uuid* b);
-extern fn ulong fxi_uuid_hash(Uuid* id);
-extern fn CInt fxi_base32_encode(char* out, usz capacity, Uuid* id);
-extern fn CInt fxi_base32_decode(Uuid* out, char* text, usz length);
-extern fn CInt fxi_prefix_check(char* prefix, usz length);
-extern fn CInt fxi_typeid_init(TypeId* out, char* prefix, usz length, Uuid* uuid);
-extern fn CInt fxi_typeid_parse(TypeId* out, char* text, usz length);
-extern fn CInt fxi_typeid_parse_kind(TypeId* out, char* text, usz length, char* prefix, usz prefix_length);
-extern fn CInt fxi_typeid_format(char* out, usz capacity, TypeId* id, usz* written);
-extern fn CInt fxi_typeid_has_prefix(TypeId* id, char* prefix, usz length);
-extern fn CInt fxi_typeid_compare(TypeId* a, TypeId* b);
-extern fn ulong fxi_typeid_hash(TypeId* id);
-extern fn ulong fxi_handle_make(uint index, uint generation);
-extern fn uint fxi_handle_index(ulong handle);
-extern fn uint fxi_handle_generation(ulong handle);
-extern fn CInt fxi_handle_format(char* out, usz capacity, ulong handle, usz* written);
-extern fn void fxi_table_init(Table* table, Slot* slots, usz capacity);
-extern fn CInt fxi_table_add(Table* table, ulong* handle);
-extern fn CInt fxi_table_contains(Table* table, ulong handle);
-extern fn CInt fxi_table_remove(Table* table, ulong handle);
-extern fn CInt fxi_table_clear(Table* table);
-extern fn CInt fxi_table_next(Table* table, usz* cursor, ulong* handle);
+extern fn uint fx_id_abi_version();
+extern fn usz fx_id_typeid_size();
+extern fn CInt fx_id_uuid_parse(Uuid* out, char* text, usz length);
+extern fn CInt fx_id_uuid_format(char* out, usz capacity, Uuid* id, uint upper, Style style, usz* written);
+extern fn CInt fx_id_uuid_random(Uuid* out, RandomFn random, void* context);
+extern fn CInt fx_id_uuid_sortable(Uuid* out, RandomFn random, void* context, long unix_ms);
+extern fn CInt fx_id_uuid_counted(Uuid* out, char* tail, long unix_ms, uint counter);
+extern fn void fx_id_clock_init(Clock* clock);
+extern fn CInt fx_id_clock_next(Clock* clock, Uuid* out, RandomFn random, void* context, long unix_ms);
+extern fn CInt fx_id_uuid_from_name(Uuid* out, Uuid* namespace_id, char* name, usz length);
+extern fn uint fx_id_uuid_version(Uuid* id);
+extern fn Variant fx_id_uuid_variant(Uuid* id);
+extern fn CInt fx_id_uuid_timestamp(Uuid* id, long* milliseconds);
+extern fn CInt fx_id_uuid_compare(Uuid* a, Uuid* b);
+extern fn ulong fx_id_uuid_hash(Uuid* id);
+extern fn CInt fx_id_base32_encode(char* out, usz capacity, Uuid* id);
+extern fn CInt fx_id_base32_decode(Uuid* out, char* text, usz length);
+extern fn CInt fx_id_prefix_check(char* prefix, usz length);
+extern fn CInt fx_id_typeid_init(TypeId* out, char* prefix, usz length, Uuid* uuid);
+extern fn CInt fx_id_typeid_parse(TypeId* out, char* text, usz length);
+extern fn CInt fx_id_typeid_parse_kind(TypeId* out, char* text, usz length, char* prefix, usz prefix_length);
+extern fn CInt fx_id_typeid_format(char* out, usz capacity, TypeId* id, usz* written);
+extern fn CInt fx_id_typeid_has_prefix(TypeId* id, char* prefix, usz length);
+extern fn CInt fx_id_typeid_compare(TypeId* a, TypeId* b);
+extern fn ulong fx_id_typeid_hash(TypeId* id);
+extern fn ulong fx_id_handle_make(uint index, uint generation);
+extern fn uint fx_id_handle_index(ulong handle);
+extern fn uint fx_id_handle_generation(ulong handle);
+extern fn CInt fx_id_handle_format(char* out, usz capacity, ulong handle, usz* written);
+extern fn void fx_id_table_init(Table* table, Slot* slots, usz capacity);
+extern fn CInt fx_id_table_add(Table* table, ulong* handle);
+extern fn CInt fx_id_table_contains(Table* table, ulong handle);
+extern fn CInt fx_id_table_remove(Table* table, ulong handle);
+extern fn CInt fx_id_table_clear(Table* table);
+extern fn CInt fx_id_table_next(Table* table, usz* cursor, ulong* handle);
 
 // ------------------------------------------------------------------ status
 
@@ -159,7 +159,7 @@ excuse
 	NOT_FOUND,
 }
 
-<* The excuse for a non-zero fxi_status. *>
+<* The excuse for a non-zero fx_id_status. *>
 fn fault status_fault(CInt status)
 {
 	switch (status)
@@ -184,7 +184,7 @@ macro void? check(CInt status) @local
 	if (status != 0) return status_fault(status)~;
 }
 
-fn uint abi_version() => fxi_abi_version();
+fn uint abi_version() => fx_id_abi_version();
 
 <* The system's entropy, as a RandomFn. *>
 fn CInt system_random(void* context, char* out, usz length)
@@ -198,7 +198,7 @@ fn CInt system_random(void* context, char* out, usz length)
 fn Uuid? parse(String text)
 {
 	Uuid u;
-	check(fxi_uuid_parse(&u, text.ptr, text.len))!;
+	check(fx_id_uuid_parse(&u, text.ptr, text.len))!;
 	return u;
 }
 
@@ -206,7 +206,7 @@ fn Uuid? parse(String text)
 fn Uuid? random(RandomFn source = &system_random, void* context = null)
 {
 	Uuid u;
-	check(fxi_uuid_random(&u, source, context))!;
+	check(fx_id_uuid_random(&u, source, context))!;
 	return u;
 }
 
@@ -214,7 +214,7 @@ fn Uuid? random(RandomFn source = &system_random, void* context = null)
 fn Uuid? sortable(long unix_ms, RandomFn source = &system_random, void* context = null)
 {
 	Uuid u;
-	check(fxi_uuid_sortable(&u, source, context, unix_ms))!;
+	check(fx_id_uuid_sortable(&u, source, context, unix_ms))!;
 	return u;
 }
 
@@ -222,7 +222,7 @@ fn Uuid? sortable(long unix_ms, RandomFn source = &system_random, void* context 
 fn Uuid? counted(char[8] tail, long unix_ms, uint counter)
 {
 	Uuid u;
-	check(fxi_uuid_counted(&u, &tail[0], unix_ms, counter))!;
+	check(fx_id_uuid_counted(&u, &tail[0], unix_ms, counter))!;
 	return u;
 }
 
@@ -230,7 +230,7 @@ fn Uuid? counted(char[8] tail, long unix_ms, uint counter)
 fn Uuid? from_name(Uuid namespace_id, char[] name)
 {
 	Uuid u;
-	check(fxi_uuid_from_name(&u, &namespace_id, name.ptr, name.len))!;
+	check(fx_id_uuid_from_name(&u, &namespace_id, name.ptr, name.len))!;
 	return u;
 }
 
@@ -238,7 +238,7 @@ fn Uuid? from_name(Uuid namespace_id, char[] name)
 fn Uuid? from_suffix(String text)
 {
 	Uuid u;
-	check(fxi_base32_decode(&u, text.ptr, text.len))!;
+	check(fx_id_base32_decode(&u, text.ptr, text.len))!;
 	return u;
 }
 
@@ -246,19 +246,19 @@ fn Uuid? from_suffix(String text)
 fn String? Uuid.format(&self, char[] buffer, bool upper = false, Style style = DASHED)
 {
 	usz n;
-	check(fxi_uuid_format(buffer.ptr, buffer.len, self, upper ? 1 : 0, style, &n))!;
+	check(fx_id_uuid_format(buffer.ptr, buffer.len, self, upper ? 1 : 0, style, &n))!;
 	return (String)buffer[:n];
 }
 
 <* The 26-character TypeID suffix, written into `buffer`. *>
 fn String? Uuid.suffix(&self, char[] buffer)
 {
-	check(fxi_base32_encode(buffer.ptr, buffer.len, self))!;
+	check(fx_id_base32_encode(buffer.ptr, buffer.len, self))!;
 	return (String)buffer[:SUFFIX_TEXT];
 }
 
-fn uint Uuid.version(&self) => fxi_uuid_version(self);
-fn Variant Uuid.variant(&self) => fxi_uuid_variant(self);
+fn uint Uuid.version(&self) => fx_id_uuid_version(self);
+fn Variant Uuid.variant(&self) => fx_id_uuid_variant(self);
 <*
  A version 7's milliseconds.
  @return? NOT_FOUND
@@ -266,38 +266,38 @@ fn Variant Uuid.variant(&self) => fxi_uuid_variant(self);
 fn long? Uuid.timestamp(&self)
 {
 	long ms;
-	check(fxi_uuid_timestamp(self, &ms))!;
+	check(fx_id_uuid_timestamp(self, &ms))!;
 	return ms;
 }
-fn int Uuid.compare(&self, Uuid other) => fxi_uuid_compare(self, &other);
-fn bool Uuid.equals(&self, Uuid other) => fxi_uuid_compare(self, &other) == 0;
-fn ulong Uuid.hash(&self) => fxi_uuid_hash(self);
+fn int Uuid.compare(&self, Uuid other) => fx_id_uuid_compare(self, &other);
+fn bool Uuid.equals(&self, Uuid other) => fx_id_uuid_compare(self, &other) == 0;
+fn ulong Uuid.hash(&self) => fx_id_uuid_hash(self);
 
-fn void Clock.init(&self) => fxi_clock_init(self);
+fn void Clock.init(&self) => fx_id_clock_init(self);
 <* The next version 7, after every one this clock made, however `unix_ms` moves. *>
 fn Uuid? Clock.next(&self, long unix_ms, RandomFn source = &system_random, void* context = null)
 {
 	Uuid u;
-	check(fxi_clock_next(self, &u, source, context, unix_ms))!;
+	check(fx_id_clock_next(self, &u, source, context, unix_ms))!;
 	return u;
 }
 
 // ----------------------------------------------------------------- TypeID
 
 <* Whether `prefix` may start a TypeID. *>
-fn void? check_prefix(String prefix) => check(fxi_prefix_check(prefix.ptr, prefix.len));
+fn void? check_prefix(String prefix) => check(fx_id_prefix_check(prefix.ptr, prefix.len));
 
 fn TypeId? type_id(String prefix, Uuid uuid)
 {
 	TypeId t;
-	check(fxi_typeid_init(&t, prefix.ptr, prefix.len, &uuid))!;
+	check(fx_id_typeid_init(&t, prefix.ptr, prefix.len, &uuid))!;
 	return t;
 }
 
 fn TypeId? parse_type_id(String text)
 {
 	TypeId t;
-	check(fxi_typeid_parse(&t, text.ptr, text.len))!;
+	check(fx_id_typeid_parse(&t, text.ptr, text.len))!;
 	return t;
 }
 
@@ -308,7 +308,7 @@ fn TypeId? parse_type_id(String text)
 fn TypeId? parse_kind(String text, String prefix)
 {
 	TypeId t;
-	check(fxi_typeid_parse_kind(&t, text.ptr, text.len, prefix.ptr, prefix.len))!;
+	check(fx_id_typeid_parse_kind(&t, text.ptr, text.len, prefix.ptr, prefix.len))!;
 	return t;
 }
 
@@ -317,31 +317,31 @@ fn String TypeId.prefix(&self) => (String)self.prefix_bytes[:self.prefix_len];
 fn String? TypeId.format(&self, char[] buffer)
 {
 	usz n;
-	check(fxi_typeid_format(buffer.ptr, buffer.len, self, &n))!;
+	check(fx_id_typeid_format(buffer.ptr, buffer.len, self, &n))!;
 	return (String)buffer[:n];
 }
-fn bool TypeId.has_prefix(&self, String prefix) => fxi_typeid_has_prefix(self, prefix.ptr, prefix.len) != 0;
-fn int TypeId.compare(&self, TypeId other) => fxi_typeid_compare(self, &other);
-fn bool TypeId.equals(&self, TypeId other) => fxi_typeid_compare(self, &other) == 0;
-fn ulong TypeId.hash(&self) => fxi_typeid_hash(self);
+fn bool TypeId.has_prefix(&self, String prefix) => fx_id_typeid_has_prefix(self, prefix.ptr, prefix.len) != 0;
+fn int TypeId.compare(&self, TypeId other) => fx_id_typeid_compare(self, &other);
+fn bool TypeId.equals(&self, TypeId other) => fx_id_typeid_compare(self, &other) == 0;
+fn ulong TypeId.hash(&self) => fx_id_typeid_hash(self);
 
 // ---------------------------------------------------------------- handles
 
 <* An index and a generation in one 64-bit handle. *>
 alias Handle = ulong;
 
-fn Handle handle(uint index, uint generation) => fxi_handle_make(index, generation);
-fn uint handle_index(Handle h) => fxi_handle_index(h);
-fn uint handle_generation(Handle h) => fxi_handle_generation(h);
+fn Handle handle(uint index, uint generation) => fx_id_handle_make(index, generation);
+fn uint handle_index(Handle h) => fx_id_handle_index(h);
+fn uint handle_generation(Handle h) => fx_id_handle_generation(h);
 <* `#index` `v` `generation`, written into `buffer`. *>
 fn String? format_handle(Handle h, char[] buffer)
 {
 	usz n;
-	check(fxi_handle_format(buffer.ptr, buffer.len, h, &n))!;
+	check(fx_id_handle_format(buffer.ptr, buffer.len, h, &n))!;
 	return (String)buffer[:n];
 }
 
-fn void Table.init(&self, Slot[] slots) => fxi_table_init(self, slots.ptr, slots.len);
+fn void Table.init(&self, Slot[] slots) => fx_id_table_init(self, slots.ptr, slots.len);
 <*
  A new live handle.
  @return? NO_SPACE
@@ -349,19 +349,19 @@ fn void Table.init(&self, Slot[] slots) => fxi_table_init(self, slots.ptr, slots
 fn Handle? Table.add(&self)
 {
 	Handle h;
-	check(fxi_table_add(self, &h))!;
+	check(fx_id_table_add(self, &h))!;
 	return h;
 }
-fn bool Table.contains(&self, Handle h) => fxi_table_contains(self, h) != 0;
+fn bool Table.contains(&self, Handle h) => fx_id_table_contains(self, h) != 0;
 <* @return? NOT_FOUND *>
-fn void? Table.remove(&self, Handle h) => check(fxi_table_remove(self, h));
-fn void? Table.clear(&self) => check(fxi_table_clear(self));
+fn void? Table.remove(&self, Handle h) => check(fx_id_table_remove(self, h));
+fn void? Table.clear(&self) => check(fx_id_table_clear(self));
 <*
  The live handle at or after `*cursor`, moving it on; NOT_FOUND at the end.
 *>
 fn Handle? Table.next(&self, usz* cursor)
 {
 	Handle h;
-	check(fxi_table_next(self, cursor, &h))!;
+	check(fx_id_table_next(self, cursor, &h))!;
 	return h;
 }

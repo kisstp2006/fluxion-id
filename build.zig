@@ -145,11 +145,11 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
             // Only the declared API: an inline function is the caller's own,
             // with nothing to export.
             if (!std.mem.startsWith(u8, std.mem.trimStart(u8, line, " "), "FX_ID_API ")) continue;
-            if (std.mem.find(u8, line, " fxi_")) |start| {
+            if (std.mem.find(u8, line, " fx_id_")) |start| {
                 if (std.mem.findScalarPos(u8, line, start, '(')) |end| symbols.append(b.allocator, line[start + 1 .. end]) catch @panic("out of memory");
             }
         }
-        symbols.appendSlice(b.allocator, &.{ "fxi_web_alloc", "fxi_web_free", "fxi_web_uuid_random", "fxi_web_uuid_sortable", "fxi_web_clock_next" }) catch @panic("out of memory");
+        symbols.appendSlice(b.allocator, &.{ "fx_id_web_alloc", "fx_id_web_free", "fx_id_web_uuid_random", "fx_id_web_uuid_sortable", "fx_id_web_clock_next" }) catch @panic("out of memory");
         binary.root_module.export_symbol_names = symbols.toOwnedSlice(b.allocator) catch @panic("out of memory");
         binary.root_module.addCSourceFile(.{ .file = b.path("Code/Foundation/Ids/Platform/Web/web.c"), .flags = &.{"-std=c11"} });
     }

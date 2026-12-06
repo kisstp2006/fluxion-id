@@ -66,9 +66,9 @@ int main() {
     auto typed = asset.of(named);
     FX_REQUIRE(asset.matches(typed) && asset.parse(typed.string()) == typed);
     FX_REQUIRE(typed.prefix() == "asset" && typed.uuid() == named && typed.suffix() == named.suffix());
-    rejects(FXI_WRONG_PREFIX, [&] { Kind("user").parse(typed.string()); });
-    rejects(FXI_INVALID_PREFIX, [] { Kind("a_"); });
-    rejects(FXI_SUFFIX_OVERFLOW, [] { TypeId::parse("asset_80000000000000000000000000"); });
+    rejects(FX_ID_WRONG_PREFIX, [&] { Kind("user").parse(typed.string()); });
+    rejects(FX_ID_INVALID_PREFIX, [] { Kind("a_"); });
+    rejects(FX_ID_SUFFIX_OVERFLOW, [] { TypeId::parse("asset_80000000000000000000000000"); });
     std::unordered_map<Uuid, int> lookup;
     lookup[named] = 42;
     FX_REQUIRE(lookup[Uuid::parse(named.string())] == 42);

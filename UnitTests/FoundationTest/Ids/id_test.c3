@@ -18,7 +18,7 @@ fn CInt failing(void* context, char* out, usz length) => 1;
 fn void abi() @test
 {
 	assert(id::abi_version() == id::ABI_VERSION);
-	assert(id::fxi_typeid_size() == id::TypeId::size);
+	assert(id::fx_id_typeid_size() == id::TypeId::size);
 }
 
 fn void uuids() @test
