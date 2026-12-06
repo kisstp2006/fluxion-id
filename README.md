@@ -292,10 +292,42 @@ meshes.get(hull);   // null
 `zig build example` runs exactly this, on a handful of imaginary meshes, and
 prints every id as it goes.
 
+## Layout
+
+| Where | What |
+| --- | --- |
+| `Code/Foundation/Ids/` | The public C header (`fluxion_id.h`) and its C++ wrapper. |
+| `Code/Foundation/Ids/Implementation/` | The C core, and what it takes from a C library where there is none (`freestanding/`). |
+| `Code/Foundation/Ids/Platform/Web/` | The allocator and entropy the WebAssembly build exports. |
+| `Code/Foundation/Ids/C3/` | The C3 module. |
+| `Code/Foundation/Ids/Managed/` | The C# binding (`Fluxion.Id`). |
+| `UnitTests/FoundationTest/Ids/` | The C, C++, WebAssembly, C3 and C# tests. |
+| `src/`, `tests/` | The Zig API over the C core, and its tests and fixtures. |
+
+## From C3
+
+The C3 module is `Code/Foundation/Ids/C3/fluxion_id.c3`,
+`module fluxion::foundation::id`, over the C core in
+`Code/Foundation/Ids/fluxion_id.h`; link it against the static library that
+`zig build native` builds (`fluxion_id_static`). Text goes in as a `String`
+and comes out into the caller's buffer, random bits come from the system
+unless a `RandomFn` is given, and a status is a fault:
+
+```c3
+import fluxion::id;
+
+id::Uuid u = id::parse("01890a5d-ac96-774b-bcce-b302099a8057")!;
+id::TypeId t = id::type_id("prefix", u)!;
+char[id::TYPEID_TEXT] text;
+String s = t.format(&text)!;   // prefix_01h455vb4pex5vsknk084sn02q
+id::Uuid v = id::sortable(unix_ms)!;
+```
+
 ## Build
 
 ```bash
 zig build test        # run the test suite
+zig build test-c3 -Dc3c=path/to/c3c   # the C3 module, against the static library
 zig build example     # build and run the demo tour
 zig build docs        # generate API docs into zig-out/docs
 zig build bench       # time ids and handle tables (-- --out id.json writes fluxion-bench-v1)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-import { loadId } from '../web/fluxion_id.mjs';
+import { loadId } from '../../../web/fluxion_id.mjs';
 export async function testIdWasm(bytes) {
     const lib = await loadId(bytes);
     const c = lib.exports;
