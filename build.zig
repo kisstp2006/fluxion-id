@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 
 const std = @import("std");
-const Platform = @import("tools/platform.zig").Platform;
+const Platform = @import("Tools/platform.zig").Platform;
 
 pub fn build(b: *std.Build) void {
     const target = Platform.target(b);
@@ -27,6 +27,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_tests.step);
 
     const compatibility = b.createModule(.{ .root_source_file = b.path("tests/zig_compat.zig"), .target = target, .optimize = optimize, .imports = &.{.{ .name = "fluxion_id", .module = mod }} });
+
+    compatibility.addAnonymousImport("legacy_ids.bin", .{ .root_source_file = b.path("Data/UnitTests/Ids/legacy_ids.bin") });
     const compat_tests = b.addTest(.{ .name = "id-compat-tests", .root_module = compatibility });
     platform.apply(b, compat_tests, false);
     zig_bins.dependOn(&b.addInstallArtifact(compat_tests, .{ .dest_dir = .{ .override = .{ .custom = "test" } } }).step);
@@ -40,7 +42,7 @@ pub fn build(b: *std.Build) void {
     const bench_lib = b.createModule(library(b, target, bench_optimize));
     addLibrarySources(b, bench_lib, target, bench_optimize);
     const bench = b.addExecutable(.{ .name = "fluxion-id-bench", .root_module = b.createModule(.{
-        .root_source_file = b.path("bench/bench.zig"),
+        .root_source_file = b.path("Tools/Bench/bench.zig"),
         .target = target,
         .optimize = bench_optimize,
         .imports = &.{.{ .name = "fluxion_id", .module = bench_lib }},
@@ -162,7 +164,7 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     const native = b.step("native", "Build native libraries or a WebAssembly module and static archive");
     native.dependOn(&install.step);
     native.dependOn(&install_static.step);
-    @import("tools/platform.zig").installRuntime(b, binary, native);
+    @import("Tools/platform.zig").installRuntime(b, binary, native);
     b.getInstallStep().dependOn(&install.step);
     b.getInstallStep().dependOn(&install_static.step);
     if (wasm) {
@@ -192,7 +194,7 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     const python = b.option([]const u8, "python", "Python executable for browser compiler discovery") orelse "python3";
     const emcc = b.option([]const u8, "emcc", "Emscripten compiler (defaults to PATH or the .NET wasm-tools workload)");
     const browser = b.addSystemCommand(&.{python});
-    browser.addFileArg2(b.path("tools/build_browser.py"), .{});
+    browser.addFileArg2(b.path("Tools/build_browser.py"), .{});
     browser.addArgs(&.{ "--dotnet", dotnet });
     if (emcc) |path| browser.addArgs(&.{ "--emcc", path });
     browser.addArg("--source");
@@ -206,7 +208,7 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     const browser_object = browser.addOutputFileArg2("fluxion_id.o", .{});
     b.step("browser-native", "Build the C object for .NET browser-wasm with Emscripten, driven by Zig").dependOn(&b.addInstallFile(browser_object, "browser-wasm/fluxion_id.o").step);
     const cpp = b.addSystemCommand(&.{python});
-    cpp.addFileArg2(b.path("tools/build_browser.py"), .{});
+    cpp.addFileArg2(b.path("Tools/build_browser.py"), .{});
     cpp.addArgs(&.{ "--dotnet", dotnet });
     if (emcc) |path| cpp.addArgs(&.{ "--emcc", path });
     cpp.addArg("--source");

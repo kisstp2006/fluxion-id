@@ -297,12 +297,14 @@ prints every id as it goes.
 | Where | What |
 | --- | --- |
 | `Code/Foundation/Ids/` | The public C header (`fluxion_id.h`) and its C++ wrapper. |
-| `Code/Foundation/Ids/Implementation/` | The C core, and what it takes from a C library where there is none (`freestanding/`). |
+| `Code/Foundation/Ids/Implementation/` | The C core. Where there is no C library, it takes that library's headers from fluxion-foundation. |
 | `Code/Foundation/Ids/Platform/Web/` | The allocator and entropy the WebAssembly build exports. |
 | `Code/Foundation/Ids/C3/` | The C3 module. |
 | `Code/Foundation/Ids/Managed/` | The C# binding (`Fluxion.Id`). |
 | `UnitTests/FoundationTest/Ids/` | The C, C++, WebAssembly, C3 and C# tests. |
-| `src/`, `tests/` | The Zig API over the C core, and its tests and fixtures. |
+| `src/`, `tests/` | The Zig API over the C core, and its tests. |
+| `Tools/` | The build's helper scripts and generators, and the benchmark (`Tools/Bench/`, `zig build bench`). |
+| `Data/UnitTests/Ids/` | The tests' fixed inputs. |
 
 ## From C3
 

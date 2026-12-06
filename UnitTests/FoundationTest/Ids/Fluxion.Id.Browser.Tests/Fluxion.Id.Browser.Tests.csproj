@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Fluxion.Id.Tests/Program.cs" Link="Program.cs" />
-    <EmbeddedResource Include="../../../../tests/fixtures/legacy_ids.bin" LogicalName="legacy_ids.bin"/>
+    <EmbeddedResource Include="../../../../Data/UnitTests/Ids/legacy_ids.bin" LogicalName="legacy_ids.bin"/>
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../../../Code/Foundation/Ids/Managed/Fluxion.Id/Fluxion.Id.csproj" />
   </ItemGroup>

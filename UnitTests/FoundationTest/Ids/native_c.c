@@ -28,7 +28,7 @@ static int fail_tail(void *context, uint8_t *out, size_t n) {
     return ++*calls == 2;
 }
 static void golden(void) {
-    FILE *f = fopen("tests/fixtures/legacy_ids.bin", "rb");
+    FILE *f = fopen("Data/UnitTests/Ids/legacy_ids.bin", "rb");
     FX_REQUIRE(f);
     uint8_t header[8];
     FX_REQUIRE(fread(header, 1, 8, f) == 8);

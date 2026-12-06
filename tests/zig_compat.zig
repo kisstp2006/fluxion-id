@@ -3,7 +3,7 @@ const std = @import("std");
 const id = @import("fluxion_id");
 const t = std.testing;
 test "frozen original Zig identifiers, hashes and seeded generation" {
-    const data = @embedFile("fixtures/legacy_ids.bin");
+    const data = @embedFile("legacy_ids.bin");
     try t.expectEqualStrings("FXID", data[0..4]);
     const count = std.mem.readInt(u32, data[4..8], .little);
     var name: [1024]u8 = undefined;
