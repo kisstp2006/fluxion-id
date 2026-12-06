@@ -9,12 +9,13 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "native",
-        "include",
+        "Code",
+        "src",
+        "UnitTests",
         "tests",
         "tools",
         "web",
-        "managed",
+        "LICENSE",
         "README.md",
     },
 }
