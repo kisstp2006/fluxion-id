@@ -3,16 +3,14 @@
 #define FLUXION_ID_H
 #include <stdint.h>
 #include <stddef.h>
-#if defined(_WIN32) && defined(FX_ID_SHARED)
-#ifdef FX_ID_BUILD
-#define FX_ID_API __declspec(dllexport)
+#include "fluxion_basics.h"
+
+#if !defined(FX_ID_SHARED)
+# define FX_ID_API
+#elif defined(FX_ID_BUILD)
+# define FX_ID_API FX_EXPORT
 #else
-#define FX_ID_API __declspec(dllimport)
-#endif
-#elif defined(FX_ID_SHARED) && defined(FX_ID_BUILD) && defined(__GNUC__)
-#define FX_ID_API __attribute__((visibility("default")))
-#else
-#define FX_ID_API
+# define FX_ID_API FX_IMPORT
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -107,34 +105,32 @@ FX_ID_API int fxi_table_clear(fxi_table *table);
 FX_ID_API int fxi_table_next(const fxi_table *table, size_t *cursor, uint64_t *handle);
 #if defined(__GNUC__) || defined(__clang__)
 #define FXI_COPY4(to, from) __builtin_memcpy((to), (from), 4)
-#define FXI_INLINE inline __attribute__((always_inline))
 #else
 #include <string.h>
 #define FXI_COPY4(to, from) memcpy((to), (from), 4)
-#define FXI_INLINE inline
 #endif
 /* The table calls for a table known to be well formed - what a binding that
    keeps its own table so asks on every call, inline, without checking the
    table again each time. Each checked call is its unchecked one after that
    check, with the same results and the same errors otherwise. */
-static FXI_INLINE uint32_t fxi_table_meta_unchecked(const fxi_table *table, size_t index,
+static FX_ALWAYS_INLINE uint32_t fxi_table_meta_unchecked(const fxi_table *table, size_t index,
                                                      size_t offset) {
     uint32_t value;
     FXI_COPY4(&value, (const uint8_t *)table->slots + index * table->stride + offset);
     return value;
 }
-static FXI_INLINE void fxi_table_set_meta_unchecked(fxi_table *table, size_t index, size_t offset,
+static FX_ALWAYS_INLINE void fxi_table_set_meta_unchecked(fxi_table *table, size_t index, size_t offset,
                                                     uint32_t value) {
     FXI_COPY4((uint8_t *)table->slots + index * table->stride + offset, &value);
 }
-static FXI_INLINE int fxi_table_contains_unchecked(const fxi_table *table, uint64_t handle) {
+static FX_ALWAYS_INLINE int fxi_table_contains_unchecked(const fxi_table *table, uint64_t handle) {
     uint32_t index = (uint32_t)handle, generation = (uint32_t)(handle >> 32);
     if (!generation || index >= table->count)
         return 0;
     return fxi_table_meta_unchecked(table, index, table->generation_offset) == generation &&
            fxi_table_meta_unchecked(table, index, table->occupied_offset) != 0;
 }
-static FXI_INLINE int fxi_table_add_unchecked(fxi_table *table, uint64_t *handle) {
+static FX_ALWAYS_INLINE int fxi_table_add_unchecked(fxi_table *table, uint64_t *handle) {
     size_t index;
     uint32_t generation;
     if (table->first_free != FXI_END) {
@@ -160,7 +156,7 @@ static FXI_INLINE int fxi_table_add_unchecked(fxi_table *table, uint64_t *handle
     *handle = (uint64_t)generation << 32 | (uint32_t)index;
     return FXI_OK;
 }
-static FXI_INLINE int fxi_table_remove_unchecked(fxi_table *table, uint64_t handle) {
+static FX_ALWAYS_INLINE int fxi_table_remove_unchecked(fxi_table *table, uint64_t handle) {
     uint32_t index = (uint32_t)handle, generation = (uint32_t)(handle >> 32);
     if (!fxi_table_contains_unchecked(table, handle))
         return FXI_NOT_FOUND;
@@ -172,7 +168,7 @@ static FXI_INLINE int fxi_table_remove_unchecked(fxi_table *table, uint64_t hand
     --table->live;
     return FXI_OK;
 }
-static FXI_INLINE int fxi_table_next_unchecked(const fxi_table *table, size_t *cursor,
+static FX_ALWAYS_INLINE int fxi_table_next_unchecked(const fxi_table *table, size_t *cursor,
                                                uint64_t *handle) {
     size_t at = *cursor;
     if (at > table->count)

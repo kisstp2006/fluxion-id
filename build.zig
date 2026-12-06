@@ -90,14 +90,16 @@ fn cApi(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Opti
         .link_libc = !freestanding,
     });
     translate.addIncludePath(b.path("Code/Foundation/Ids"));
-    if (freestanding) translate.addIncludePath(b.path("Code/Foundation/Ids/Implementation/freestanding"));
+    useFoundation(b, translate);
+    if (freestanding) translate.addIncludePath(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics/freestanding"));
     return translate.createModule();
 }
 
 fn addLibrarySources(b: *std.Build, mod: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
     mod.addImport("c", cApi(b, target, optimize));
     mod.addIncludePath(b.path("Code/Foundation/Ids"));
-    if (target.result.os.tag == .freestanding) mod.addIncludePath(b.path("Code/Foundation/Ids/Implementation/freestanding"));
+    useFoundation(b, mod);
+    if (target.result.os.tag == .freestanding) mod.addIncludePath(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics/freestanding"));
     mod.addCSourceFile(.{ .file = b.path("Code/Foundation/Ids/Implementation/fluxion_id.c"), .flags = coreFlags(optimize, false) });
 }
 /// The C core's compiler flags. A debug build still gets the core optimised:
@@ -122,7 +124,8 @@ fn module(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Op
     // only Zig's linker supplies (a C3 or C program links this one).
     const m = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = libc, .pic = true, .sanitize_c = if (!libc and optimize == .debug) .trap else null });
     m.addIncludePath(b.path("Code/Foundation/Ids"));
-    if (!libc) m.addIncludePath(b.path("Code/Foundation/Ids/Implementation/freestanding"));
+    useFoundation(b, m);
+    if (!libc) m.addIncludePath(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics/freestanding"));
     m.addCSourceFile(.{ .file = b.path("Code/Foundation/Ids/Implementation/fluxion_id.c"), .flags = coreFlags(optimize, shared) });
 
     return m;
@@ -152,6 +155,7 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     }
     platform.apply(b, binary, false);
     binary.installHeader(b.path("Code/Foundation/Ids/fluxion_id.h"), "fluxion_id.h");
+    binary.installHeader(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics/fluxion_basics.h"), "fluxion_basics.h");
     binary.installHeader(b.path("Code/Foundation/Ids/fluxion_id.hpp"), "fluxion_id.hpp");
     const install = b.addInstallArtifact(binary, .{});
     const install_static = b.addInstallArtifact(static, .{});
@@ -173,6 +177,7 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
         if (wasm and i == 1) continue;
         const m = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = i == 1 });
         m.addIncludePath(b.path("Code/Foundation/Ids"));
+        useFoundation(b, m);
         m.addCSourceFile(.{ .file = b.path(b.fmt("UnitTests/FoundationTest/Ids/{s}", .{file})), .flags = if (i == 0) &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } else &.{ "-std=c++20", "-Wall", "-Wextra", "-Werror" } });
         m.linkLibrary(static);
 
@@ -194,6 +199,8 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     browser.addFileArg2(b.path("Code/Foundation/Ids/Implementation/fluxion_id.c"), .{});
     browser.addArg("--include");
     browser.addDirectoryArg2(b.path("Code/Foundation/Ids"), .{});
+    browser.addArg("--include");
+    browser.addDirectoryArg2(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics"), .{});
     browser.addArg("--output");
     browser.addFileInput(b.path("Code/Foundation/Ids/fluxion_id.h"));
     const browser_object = browser.addOutputFileArg2("fluxion_id.o", .{});
@@ -206,6 +213,10 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     cpp.addFileArg2(b.path("Code/Foundation/Ids/Implementation/fluxion_id.c"), .{});
     cpp.addArg("--include");
     cpp.addDirectoryArg2(b.path("Code/Foundation/Ids"), .{});
+    cpp.addArg("--include");
+    cpp.addDirectoryArg2(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Basics"), .{});
+    cpp.addArg("--include");
+    cpp.addDirectoryArg2(b.dependency("fluxion_foundation", .{}).path("Code/Foundation/Testing"), .{});
     cpp.addArg("--cpp-test");
     cpp.addFileArg2(b.path("UnitTests/FoundationTest/Ids/native_cpp.cpp"), .{});
     cpp.addArg("--output");
@@ -253,4 +264,12 @@ fn addNative(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
     _ = c3_scratch.add("README", "c3c working directory");
     c3.setCwd(c3_scratch.getDirectory());
     b.step("test-c3", "Build the static library and run the C3 module's tests against it").dependOn(&c3.step);
+}
+
+/// The Fluxion Foundation's headers: fluxion_basics.h, which the C header
+/// includes, and fluxion_test.h, which the C tests do.
+fn useFoundation(b: *std.Build, m: anytype) void {
+    const foundation = b.dependency("fluxion_foundation", .{});
+    m.addIncludePath(foundation.path("Code/Foundation/Basics"));
+    m.addIncludePath(foundation.path("Code/Foundation/Testing"));
 }
