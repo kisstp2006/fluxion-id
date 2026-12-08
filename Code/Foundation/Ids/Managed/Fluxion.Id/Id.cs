@@ -86,9 +86,10 @@ public readonly unsafe struct Uuid : IEquatable<Uuid>, IComparable<Uuid>
     public bool IsMax => Equals(Max);
     public ulong Hash() { var v = Value; return Native.fx_id_uuid_hash(&v); }
     public int CompareTo(Uuid other) { var a = Value; var b = other.Value; return Native.fx_id_uuid_compare(&a, &b); }
-    public bool Equals(Uuid other) => CompareTo(other) == 0;
+    // Equal bytes are equal UUIDs, and a UUID's bits are random enough to fold: a dictionary keyed on UUIDs needs no call into the library.
+    public bool Equals(Uuid other) => Value.A == other.Value.A && Value.B == other.Value.B;
     public override bool Equals(object? obj) => obj is Uuid other && Equals(other);
-    public override int GetHashCode() { ulong h = Hash(); return (int)(h ^ (h >> 32)); }
+    public override int GetHashCode() { ulong folded = Value.A ^ Value.B; return (int)(folded ^ (folded >> 32)); }
     public static bool operator ==(Uuid a, Uuid b) => a.Equals(b);
     public static bool operator !=(Uuid a, Uuid b) => !a.Equals(b);
     public static bool operator <(Uuid a, Uuid b) => a.CompareTo(b) < 0;
