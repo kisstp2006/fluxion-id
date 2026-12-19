@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Compatibility types and ownership glue for the C implementation.
 const std = @import("std");
 const literals = @import("literals.zig");

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 #ifndef FLUXION_ID_HPP
 #define FLUXION_ID_HPP
 #include "fluxion_id.h"

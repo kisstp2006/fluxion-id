@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Minting, reading, writing and resolving ids, timed, from a fixed seed.
 //!

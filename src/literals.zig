@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Compiler-only conversion of Zig literals to C-compatible byte values.
 const std = @import("std");
 pub fn uuid(comptime text: []const u8) [16]u8 {

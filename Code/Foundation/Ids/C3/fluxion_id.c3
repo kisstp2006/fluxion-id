@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 <*
  Fluxion ID for C3: UUIDs, TypeIDs and generational handles, through the C
  core (../fluxion_id.h). Link the static library (`zig build native` ->

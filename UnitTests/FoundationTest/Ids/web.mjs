@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { loadId } from '../../../web/fluxion_id.mjs';
 export async function testIdWasm(bytes) {
     const lib = await loadId(bytes);
