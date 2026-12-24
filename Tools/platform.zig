@@ -8,7 +8,7 @@ pub const Platform = struct {
     missing_ndk: bool = false,
 
     pub fn target(b: *std.Build) std.Build.ResolvedTarget {
-        const resolved = b.standardTargetOptions(.{});
+        const resolved = b.standardTargetOptions(.{ .default_target = oldestProcessor(b) });
         if (!resolved.result.abi.isAndroid() or resolved.query.android_api_level != null) return resolved;
         var query = resolved.query;
         query.android_api_level = 29;
@@ -130,4 +130,13 @@ pub fn installRuntime(b: *std.Build, artifact: *std.Build.Step.Compile, native: 
     const item = b.addInstallFile(artifact.getEmittedBin(), b.fmt("runtimes/{s}/native/{s}", .{ rid, artifact.out_filename }));
     native.dependOn(&item.step);
     b.getInstallStep().dependOn(&item.step);
+}
+
+/// The oldest processor the library runs on, stated so that it does not depend
+/// on the building computer's own: x86-64-v3 (AVX2 and FMA), as the games
+/// compiled ahead of time are for. `-Dcpu` names another. A computer of another
+/// kind builds for itself.
+fn oldestProcessor(b: *std.Build) std.Target.Query {
+    if (b.graph.host.result.cpu.arch != .x86_64) return .{};
+    return .{ .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 } };
 }
